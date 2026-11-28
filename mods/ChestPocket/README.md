@@ -1,4 +1,4 @@
-# Chest Pocket 1.2.0
+# Chest Pocket 1.3.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -9,6 +9,7 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - On a chest screen, tap the chest button below the close button to see everything.
 - Optional chest icon on the game screen: turn on "Chest icon on game screen" in Generic Mod Config Menu (off by default).
 - Left column: All, Favorites, then places or your own groups. Drag to scroll.
+- Painted chests show their colour on the chest and across the row.
 - Star: favorite (listed first). Edit: name, group, favorite, hide, reset.
 - Search finds storage by name or by the items inside.
 - Names, groups and hidden settings from Chests Anywhere are reused.

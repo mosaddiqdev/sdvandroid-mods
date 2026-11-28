@@ -190,7 +190,16 @@ internal static class ChestIndex
             GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
             Capacity = () => chest.GetActualCapacity(),
             Tint = Tint,
-            DrawIcon = (b, area, opacity) => Ui.Item(b, chest, area.X, area.Y, area.Width, opacity),
+            DrawIcon = (b, area, opacity) =>
+            {
+                if (Tint() != null)
+                {
+                    chest.fixLidFrame();   // a chest in a place not visited yet has no lid frame, which draws the wrong sprite
+                    chest.draw(b, area.X + (area.Width - 64) / 2, area.Y + area.Height / 2 - 28, opacity, true);   // painted chest, as the game draws it
+                }
+                else
+                    Ui.Item(b, chest, area.X, area.Y, area.Width, opacity);
+            },
             InUse = () => Context.IsMultiplayer && chest.GetMutex().IsLocked(),
             // the colour picker only works for a chest in the room you're standing in
             Show = () => ShowGrabMenu(chest, colorPicker && Game1.currentLocation == location)

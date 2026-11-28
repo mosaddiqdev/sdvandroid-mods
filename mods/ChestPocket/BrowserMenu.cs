@@ -408,10 +408,10 @@ internal class BrowserMenu : IClickableMenu
             float opacity = chest.Hidden ? 0.5f : 1f;
             Ui.Box(b, row);
 
-            // picture, with a chest's paint colour underneath
-            chest.DrawIcon(b, new Rectangle(row.X + 14, row.Y + (row.Height - 64) / 2, 64, 64), opacity);
+            // a painted chest colours its whole row
             if (chest.Tint() is Color paint)
-                Ui.Fill(b, new Rectangle(row.X + 20, row.Bottom - 20, 48, 8), paint);
+                Ui.Fill(b, new Rectangle(row.X + 8, row.Y + 8, row.Width - 16, row.Height - 16), paint * (0.4f * opacity));
+            chest.DrawIcon(b, new Rectangle(row.X + 14, row.Y + (row.Height - 64) / 2, 64, 64), opacity);
 
             int textX = row.X + 88, textWidth = StarArea(row).X - textX - 8;
             var items = chest.Items;
