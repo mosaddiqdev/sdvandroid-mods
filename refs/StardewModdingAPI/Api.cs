@@ -82,6 +82,14 @@ namespace StardewModdingAPI.Events
 
     public interface IInputEvents { event EventHandler<ButtonPressedEventArgs> ButtonPressed; }
 
+    public enum EventPriority { Low = -1000, Normal = 0, High = 1000 }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public class EventPriorityAttribute : Attribute
+    {
+        public EventPriorityAttribute(EventPriority priority) { }
+    }
+
     public class ButtonPressedEventArgs : EventArgs
     {
         public SButton Button => throw null!;

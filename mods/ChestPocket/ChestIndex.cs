@@ -20,13 +20,15 @@ internal class ChestEntry
     private const string FavoriteKey = "You.ChestPocket/Favorite";
 
     public Chest Chest { get; }
+    public GameLocation Location { get; }
     public string Place { get; }
     public string DefaultName { get; }
     public bool IsFridge { get; }
 
-    public ChestEntry(Chest chest, string place, string defaultName, bool isFridge)
+    public ChestEntry(Chest chest, GameLocation location, string place, string defaultName, bool isFridge)
     {
         this.Chest = chest;
+        this.Location = location;
         this.Place = place;
         this.DefaultName = defaultName;
         this.IsFridge = isFridge;
@@ -86,11 +88,11 @@ internal static class ChestIndex
         var names = new Dictionary<string, int>();
         bool junimoAdded = false;
 
-        void Add(Chest chest, string place, string name, bool isFridge)
+        void Add(Chest chest, GameLocation location, string place, string name, bool isFridge)
         {
             string key = place + "/" + name;
             names[key] = names.TryGetValue(key, out int count) ? count + 1 : 1;
-            found.Add(new ChestEntry(chest, place, names[key] > 1 ? $"{name} {names[key]}" : name, isFridge));
+            found.Add(new ChestEntry(chest, location, place, names[key] > 1 ? $"{name} {names[key]}" : name, isFridge));
         }
 
         Utility.ForEachLocation(location =>
@@ -98,9 +100,9 @@ internal static class ChestIndex
             string place = string.IsNullOrWhiteSpace(location.DisplayName) ? location.Name : location.DisplayName;
 
             if (location is FarmHouse house && house.fridgePosition != Point.Zero)
-                Add(house.fridge.Value, place, "Fridge", true);
+                Add(house.fridge.Value, location, place, "Fridge", true);
             else if (location is IslandFarmHouse island && island.visited.Value)
-                Add(island.fridge.Value, place, "Fridge", true);
+                Add(island.fridge.Value, location, place, "Fridge", true);
 
             foreach (var pair in location.Objects.Pairs)
             {
@@ -115,7 +117,7 @@ internal static class ChestIndex
                     junimoAdded = true;
                 }
 
-                Add(chest, place, chest.DisplayName, false);
+                Add(chest, location, place, chest.DisplayName, false);
             }
             return true;
         });

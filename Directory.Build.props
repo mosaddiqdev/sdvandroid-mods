@@ -4,6 +4,6 @@
     <GameDllPath Condition="'$(GameDllPath)' == ''">$(MSBuildThisFileDirectory)deps\src\DependenciesDll</GameDllPath>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <NoWarn>$(NoWarn);CS1701;CS1702</NoWarn>
+    <NoWarn>$(NoWarn);CS1701;CS1702;CA1416</NoWarn>
   </PropertyGroup>
 </Project>
