@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <AssemblyName>StardewModdingAPI</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CoreInterfaces\CoreInterfaces.csproj" />
+    <Reference Include="MonoGame.Framework" HintPath="$(GameDllPath)\MonoGame.Framework.dll" Private="false" />
+  </ItemGroup>
+</Project>

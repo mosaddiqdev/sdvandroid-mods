@@ -1,0 +1,33 @@
+# Stardew Valley Android mods
+
+SMAPI mods for Stardew Valley 1.6.15 on Android.
+
+| Folder | Mod | What it does |
+|---|---|---|
+| `mods/ChestPocket` | Chest Pocket | Open any chest from anywhere, with search, favorites and groups |
+| `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
+
+## Build with GitHub Actions
+
+One-time setup, so the workflow can read the private `smapi-deps` repo:
+
+1. GitHub > Settings > Developer settings > Personal access tokens > **Fine-grained tokens** > Generate new token.
+2. Repository access: **Only select repositories** > `smapi-deps`. Permissions: **Contents: Read-only**.
+3. In this repo: Settings > Secrets and variables > Actions > New repository secret.
+   Name `DEPS_TOKEN`, value = the token. Never put the token in a file or a chat.
+4. Actions tab > Build mods > Run workflow.
+
+When the run is green, download `ChestPocket.zip` or `CustomKeys.zip` from the bottom of the run page and
+install it with the SMAPI launcher on your phone.
+
+## Build on your PC (optional, needs .NET 9 SDK)
+
+    dotnet build mods/ChestPocket -c Release -p:GameDllPath="C:\path\to\android\game\dlls"
+
+The mod folder appears in `dist/`.
+
+## Layout
+
+- `refs/` - small compile-time copies of the SMAPI signatures these mods use (the real SMAPI is on the phone).
+  If a mod needs another SMAPI member, add it there.
+- Game DLLs are never committed to this repo.

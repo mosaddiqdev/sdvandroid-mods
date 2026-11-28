@@ -1,0 +1,12 @@
+{
+  "Name": "Custom Keys",
+  "Author": "You",
+  "Version": "0.9.1",
+  "Description": "Add your own movable on-screen keys.",
+  "UniqueID": "You.CustomKeys",
+  "EntryDll": "CustomKeys.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

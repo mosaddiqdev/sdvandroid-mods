@@ -1,0 +1,97 @@
+// Compile-time reference only: signatures of the SMAPI members these mods use.
+// At runtime the real SMAPI assembly on the phone is used, so these bodies never run.
+// Copied from SMAPI (https://github.com/Pathoschild/SMAPI, LGPL-3.0). Add members here as mods need them.
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI.Events;
+
+namespace StardewModdingAPI
+{
+    public abstract class Mod
+    {
+        public IModHelper Helper { get; internal set; } = null!;
+        public IMonitor Monitor { get; internal set; } = null!;
+        public IManifest ModManifest { get; internal set; } = null!;
+        public abstract void Entry(IModHelper helper);
+    }
+
+    public interface IModLinked { string ModID { get; } }
+
+    public interface IModHelper
+    {
+        IModEvents Events { get; }
+        IInputHelper Input { get; }
+        IModRegistry ModRegistry { get; }
+        TConfig ReadConfig<TConfig>() where TConfig : class, new();
+        void WriteConfig<TConfig>(TConfig config) where TConfig : class, new();
+    }
+
+    public interface IModRegistry : IModLinked
+    {
+        TInterface? GetApi<TInterface>(string uniqueID) where TInterface : class;
+    }
+
+    public interface IInputHelper : IModLinked
+    {
+        bool IsDown(SButton button);
+        bool IsSuppressed(SButton button);
+        void Suppress(SButton button);
+    }
+
+    public interface ICursorPosition { Vector2 ScreenPixels { get; } }
+
+    public interface IMonitor
+    {
+        void Log(string message, LogLevel level = LogLevel.Trace);
+        void LogOnce(string message, LogLevel level = LogLevel.Trace);
+    }
+
+    public enum LogLevel { Trace, Debug, Info, Warn, Error, Alert }
+
+    public static class Context
+    {
+        public static bool IsPlayerFree => throw null!;
+        public static bool IsWorldReady => throw null!;
+        public static bool IsMultiplayer => throw null!;
+    }
+}
+
+namespace StardewModdingAPI.Events
+{
+    public interface IModEvents
+    {
+        IDisplayEvents Display { get; }
+        IGameLoopEvents GameLoop { get; }
+        IInputEvents Input { get; }
+    }
+
+    public interface IDisplayEvents
+    {
+        event EventHandler<RenderedActiveMenuEventArgs> RenderedActiveMenu;
+        event EventHandler<RenderedHudEventArgs> RenderedHud;
+    }
+
+    public interface IGameLoopEvents
+    {
+        event EventHandler<GameLaunchedEventArgs> GameLaunched;
+        event EventHandler<UpdateTickingEventArgs> UpdateTicking;
+        event EventHandler<UpdateTickedEventArgs> UpdateTicked;
+        event EventHandler<ReturnedToTitleEventArgs> ReturnedToTitle;
+    }
+
+    public interface IInputEvents { event EventHandler<ButtonPressedEventArgs> ButtonPressed; }
+
+    public class ButtonPressedEventArgs : EventArgs
+    {
+        public SButton Button => throw null!;
+        public ICursorPosition Cursor => throw null!;
+    }
+
+    public class RenderedActiveMenuEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
+    public class RenderedHudEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
+    public class GameLaunchedEventArgs : EventArgs { }
+    public class UpdateTickingEventArgs : EventArgs { }
+    public class UpdateTickedEventArgs : EventArgs { }
+    public class ReturnedToTitleEventArgs : EventArgs { }
+}

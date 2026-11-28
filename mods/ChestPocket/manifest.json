@@ -1,0 +1,12 @@
+{
+  "Name": "Chest Pocket",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Open any of your chests from anywhere. Built for touch screens.",
+  "UniqueID": "You.ChestPocket",
+  "EntryDll": "ChestPocket.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

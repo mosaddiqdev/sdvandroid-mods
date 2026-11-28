@@ -1,0 +1,9 @@
+<Project>
+  <!-- after building a mod, lay out the folder SMAPI expects -->
+  <Target Name="PackageMod" AfterTargets="Build" Condition="'$(IsMod)' == 'true'">
+    <PropertyGroup>
+      <ModOutput>$(MSBuildThisFileDirectory)dist\$(AssemblyName)</ModOutput>
+    </PropertyGroup>
+    <Copy SourceFiles="$(TargetPath);manifest.json" DestinationFolder="$(ModOutput)" />
+  </Target>
+</Project>

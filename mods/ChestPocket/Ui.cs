@@ -1,0 +1,92 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace ChestPocket;
+
+/// <summary>Flat drawing in the game's style: its frames and fonts, no shadows.</summary>
+internal static class Ui
+{
+    public static readonly Color Selected = new(255, 200, 90);
+
+    public static void Fill(SpriteBatch b, Rectangle r, Color color) => b.Draw(Game1.staminaRect, r, color);
+
+    /// <summary>The wooden frame used by the game's menus.</summary>
+    public static void Panel(SpriteBatch b, Rectangle r) =>
+        IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), r.X, r.Y, r.Width, r.Height, Color.White, 1f, false);
+
+    /// <summary>The game's light button frame.</summary>
+    public static void Box(SpriteBatch b, Rectangle r, bool selected = false) =>
+        IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(432, 439, 9, 9), r.X, r.Y, r.Width, r.Height, selected ? Selected : Color.White, 4f, false);
+
+    public static void Button(SpriteBatch b, Rectangle r, string label, bool selected = false)
+    {
+        Box(b, r, selected);
+        Text(b, new Rectangle(r.X + 8, r.Y, r.Width - 16, r.Height), label, center: true);
+    }
+
+    /// <summary>One line of text, vertically centred, shortened with dots rather than made unreadably small.</summary>
+    public static void Text(SpriteBatch b, Rectangle r, string text, bool center = false, float scale = 1f, float opacity = 1f)
+    {
+        SpriteFont font = Game1.smallFont;
+        float smallest = scale * 0.75f;
+        float width = font.MeasureString(text).X;
+        if (width * scale > r.Width)
+            scale = Math.Max(smallest, r.Width / width);
+        while (text.Length > 1 && font.MeasureString(text).X * scale > r.Width)
+            text = text.TrimEnd('.')[..^1] + "..";
+
+        Vector2 size = font.MeasureString(text) * scale;
+        float x = center ? r.X + (r.Width - size.X) / 2 : r.X;
+        b.DrawString(font, text, new Vector2((int)x, (int)(r.Y + (r.Height - size.Y) / 2) + 2), Game1.textColor * opacity, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+    }
+
+    /// <summary>An item with its stack count, in a square slot.</summary>
+    public static void Item(SpriteBatch b, Item item, int x, int y, int size, float opacity = 1f)
+    {
+        // drawInMenu works on a 64px slot centred on position + 32
+        Vector2 position = new(x + (size - 64) / 2, y + (size - 64) / 2);
+        item.drawInMenu(b, position, size / 64f, opacity, 0.9f, StackDrawType.Draw, Color.White, false);
+    }
+
+    /// <summary>A pixel-art triangle for the scroll buttons.</summary>
+    public static void Arrow(SpriteBatch b, Rectangle r, bool up)
+    {
+        const int unit = 4, rows = 5;
+        for (int i = 0; i < rows; i++)
+        {
+            int width = (up ? i * 2 + 1 : (rows - i) * 2 - 1) * unit;
+            Fill(b, new Rectangle(r.Center.X - width / 2, r.Center.Y - rows * unit / 2 + i * unit, width, unit), Game1.textColor);
+        }
+    }
+
+    /// <summary>A pixel-art star: gold when on, faint when off.</summary>
+    public static void Star(SpriteBatch b, Rectangle r, bool on)
+    {
+        string[] art =
+        {
+            ".....#.....",
+            "....###....",
+            "....###....",
+            "###########",
+            ".#########.",
+            "..#######..",
+            "..#######..",
+            ".####.####.",
+            ".##.....##."
+        };
+        const int unit = 4;
+        int left = r.X + (r.Width - 11 * unit) / 2, top = r.Y + (r.Height - art.Length * unit) / 2;
+        Color color = on ? new Color(220, 123, 5) : Game1.textColor * 0.25f;
+        for (int y = 0; y < art.Length; y++)
+        {
+            for (int x = 0; x < art[y].Length; x++)
+            {
+                if (art[y][x] == '#')
+                    Fill(b, new Rectangle(left + x * unit, top + y * unit, unit, unit), color);
+            }
+        }
+    }
+}

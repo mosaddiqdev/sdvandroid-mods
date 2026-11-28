@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- folder with StardewValley.dll, StardewValley.GameData.dll and MonoGame.Framework.dll (not part of this repo) -->
+    <GameDllPath Condition="'$(GameDllPath)' == ''">$(MSBuildThisFileDirectory)deps\src\DependenciesDll</GameDllPath>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <NoWarn>$(NoWarn);CS1701;CS1702</NoWarn>
+  </PropertyGroup>
+</Project>
