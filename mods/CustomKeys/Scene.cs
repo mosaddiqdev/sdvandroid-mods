@@ -18,5 +18,6 @@ internal static class Scene
         || Game1.isWarping
         || Game1.newDay
         || Game1.freezeControls
-        || !Game1.displayHUD;
+        || !Game1.displayHUD
+        || Game1.game1.takingMapScreenshot;   // keep our buttons out of screenshots
 }

@@ -6,6 +6,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 |---|---|---|
 | `mods/ChestPocket` | Chest Pocket | Open chests, fridge, dressers, huts and the shipping bin from anywhere |
 | `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
+| `mods/FarmDiary` | Farm Diary | A daily or weekly picture of your whole farm |
 
 ## Build with GitHub Actions
 
@@ -17,7 +18,7 @@ One-time setup, so the workflow can read the private `smapi-deps` repo:
    Name `DEPS_TOKEN`, value = the token. Never put the token in a file or a chat.
 4. Actions tab > Build mods > Run workflow.
 
-When the run is green, download `ChestPocket.zip` or `CustomKeys.zip` from the bottom of the run page and
+When the run is green, download `ChestPocket.zip`, `CustomKeys.zip` or `FarmDiary.zip` from the bottom of the run page and
 install it with the SMAPI launcher on your phone.
 
 ## Build on your PC (optional, needs .NET 9 SDK)
