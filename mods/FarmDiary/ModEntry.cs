@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+using StardewValley.Mods;
 
 namespace FarmDiary;
 
@@ -14,6 +16,7 @@ public class ModConfig
     public string Frequency { get; set; } = "Daily";
     public bool LargePicture { get; set; } = true;
     public bool ShowMessage { get; set; } = true;
+    public bool HideModDrawings { get; set; } = true;
 
     /// <summary>Not a setting: the last photo day of each save, so moving a photo away doesn't cause a second one.</summary>
     public Dictionary<string, int> LastPhoto { get; set; } = new();
@@ -93,8 +96,8 @@ public class ModEntry : Mod
 
         string name = Diary.FileName(Game1.year, Game1.seasonIndex, Game1.dayOfMonth);
         // the game's own whole-map screenshot, as used by its button; it leaves out the toolbar and menus.
-        // 0.25 is what the button uses; 1 gives the biggest picture the phone build allows (2048px).
-        string? result = Game1.game1.takeMapScreenshot(this.config.LargePicture ? 1f : 0.25f, Path.Combine(folder, name), () => { });
+        // Scale 0.25 is what the button uses; 1 gives the biggest picture the phone build allows (2048px).
+        string? result = this.Capture(Path.Combine(folder, name));
 
         string file = Path.Combine(fullFolder, name + ".png");
         if (result == null || !File.Exists(file))
@@ -110,6 +113,31 @@ public class ModEntry : Mod
         {
             Game1.playSound("cameraNoise");
             Game1.addHUDMessage(new HUDMessage($"Farm photo saved: {name}", 2));
+        }
+    }
+
+    /// <summary>
+    /// Take the screenshot with mods' drawing switched off. Mods draw through the game's "render step" hooks (SMAPI's
+    /// Rendered... events), which still run during a screenshot. So swap in the game's own do-nothing hooks for this one
+    /// call. The screenshot is drawn immediately, and the real hooks are put back before anything else happens.
+    /// </summary>
+    private string? Capture(string name)
+    {
+        FieldInfo? hooks = this.config.HideModDrawings
+            ? typeof(Game1).GetField("hooks", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            : null;
+        if (this.config.HideModDrawings && hooks == null)
+            this.Monitor.Log("Can't switch off mods' drawing in this game version, so it may show in the photo.", LogLevel.Warn);
+
+        object? real = hooks?.GetValue(null);
+        try
+        {
+            hooks?.SetValue(null, new ModHooks());
+            return Game1.game1.takeMapScreenshot(this.config.LargePicture ? 1f : 0.25f, name, () => { });
+        }
+        finally
+        {
+            hooks?.SetValue(null, real);
         }
     }
 
@@ -131,6 +159,8 @@ public class ModEntry : Mod
         menu.AddTextOption(this.ModManifest, () => this.config.Frequency, v => this.config.Frequency = v, () => "How often", allowedValues: Diary.Frequencies);
         menu.AddBoolOption(this.ModManifest, () => this.config.LargePicture, v => this.config.LargePicture = v, () => "Large picture",
             () => "Off: the same smaller size as the game's screenshot button.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.HideModDrawings, v => this.config.HideModDrawings = v, () => "Hide other mods' drawings",
+            () => "Keeps mod buttons and overlays out of the photo. Turn off if something a mod adds to your farm is missing.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowMessage, v => this.config.ShowMessage = v, () => "Tell me when saved");
     }
 }

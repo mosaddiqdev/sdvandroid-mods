@@ -1,7 +1,7 @@
 {
   "Name": "Farm Diary",
   "Author": "You",
-  "Version": "1.0.0",
+  "Version": "1.1.0",
   "Description": "Takes a picture of your whole farm every day or week, so you can see how it changes.",
   "UniqueID": "You.FarmDiary",
   "EntryDll": "FarmDiary.dll",

@@ -1,4 +1,4 @@
-# Farm Diary 1.0.0
+# Farm Diary 1.1.0
 
 Takes a picture of your whole farm so you can see how it changes. Only the farm: not the house, town or anywhere else.
 
@@ -15,7 +15,9 @@ In the game's screenshot folder (on phones usually `Pictures/StardewValley`; the
 Names sort by date: year, season number, season, day.
 
 ## Settings (Generic Mod Config Menu)
-On/off, how often, large picture (up to 2048px) or the game button's smaller size, and the saved message.
+On/off, how often, hiding mods' drawings, large picture (up to 2048px) or the game button's smaller size, and the saved message.
 
-The picture uses the game's own screenshot, which leaves out its toolbar and menus. Another mod which draws on the
-screen could still show up in it.
+## No mod buttons or overlays
+The game's screenshot leaves out its own toolbar and menus. Mods' drawing is also switched off for the moment of the
+photo (setting "Hide other mods' drawings"). A mod which changes the game's own drawing code can still show up.
+Things the game itself draws on the farm, like "ready" bubbles over machines, and your farmer, are part of the picture.
