@@ -4,68 +4,136 @@ using Microsoft.Xna.Framework;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+using StardewValley.Buildings;
 using StardewValley.Menus;
 using StardewValley.Objects;
+using SObject = StardewValley.Object;
 
 namespace ChestPocket;
 
 public class ModConfig
 {
-    public SButton OpenKey { get; set; } = SButton.B;
+    public SButton OpenKey { get; set; } = SButton.P;
+    public bool ShowScreenButton { get; set; }          // chest icon on the game screen, off unless wanted
+    public int ButtonX { get; set; } = 36;              // percent of screen width
+    public int ButtonY { get; set; } = 2;               // percent of screen height
+    public int ConfigVersion { get; set; }
 }
 
 public class ModEntry : Mod
 {
+    private const int CurrentConfigVersion = 2;
+    private const int ScreenButtonSize = 80;
+
     private ModConfig config = new();
     private BrowserState state = new();
-    private Chest? lastChest;
+    private object? lastUsed;
+    private Action? afterClose;
     private Item? icon;
 
     public override void Entry(IModHelper helper)
     {
         this.config = helper.ReadConfig<ModConfig>();
+        if (this.config.ConfigVersion < CurrentConfigVersion)
+        {
+            // 1.1 saved B as its default; move to the new default, but keep any other choice
+            if (this.config.OpenKey == SButton.B)
+                this.config.OpenKey = SButton.P;
+            this.config.ConfigVersion = CurrentConfigVersion;
+            helper.WriteConfig(this.config);
+        }
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
             this.state = new BrowserState();
-            this.lastChest = null;
+            this.lastUsed = null;
+            this.afterClose = null;
         };
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
         helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
+        helper.Events.Display.RenderedHud += this.OnRenderedHud;
     }
 
-    /// <summary>The open menu, if it's a chest's screen (opened by this mod or by walking up to it).</summary>
-    private static ItemGrabMenu? ChestMenu => Game1.activeClickableMenu is ItemGrabMenu { context: Chest } menu ? menu : null;
+    /*********
+    ** What's open
+    *********/
+    /// <summary>The storage whose screen is open (opened by this mod or by walking up to it), or null.</summary>
+    private static object? OpenStorage => Game1.activeClickableMenu switch
+    {
+        BinMenu => BinMenu.Key,
+        ItemGrabMenu { context: Chest chest } => chest,
+        ItemGrabMenu { context: StorageFurniture furniture } => furniture,
+        ItemGrabMenu { context: JunimoHut hut } => hut.GetOutputChest(),
+        ItemGrabMenu { context: SObject { heldObject.Value: Chest held } } => held,
+        ItemGrabMenu { shippingBin: true } => BinMenu.Key,
+        ShopMenu { source: StorageFurniture furniture } => furniture,
+        ShopMenu { ShopId: "Dresser" } shop => shop,
+        _ => null
+    };
 
-    /// <summary>Where the chest list button goes: just left of the chest screen's close button.</summary>
-    private static Rectangle ListButtonArea(ItemGrabMenu menu)
+    private static Rectangle? CloseButton => Game1.activeClickableMenu is BinMenu bin
+        ? bin.CloseArea
+        : Game1.activeClickableMenu?.upperRightCloseButton?.bounds;
+
+    /// <summary>The chest list button sits just below the screen's close button.</summary>
+    private static Rectangle ListButtonArea()
     {
         Rectangle view = UiView.Rect;
-        Rectangle? close = menu.upperRightCloseButton?.bounds;
+        Rectangle? close = CloseButton;
         int size = Math.Clamp(close?.Height ?? 80, 64, 96);
-        int x = close != null ? close.Value.X - size - 12 : view.Width - size - 112;
-        int y = close != null ? close.Value.Y + (close.Value.Height - size) / 2 : 8;
+        int x = close != null ? close.Value.X + (close.Value.Width - size) / 2 : view.Width - size - 8;
+        int y = close != null ? close.Value.Bottom + 8 : 96;
         return new Rectangle(Math.Clamp(x, 0, view.Width - size), Math.Clamp(y, 0, view.Height - size), size, size);
+    }
+
+    private Rectangle ScreenButtonArea()
+    {
+        Rectangle view = UiView.Rect;
+        int x = Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - ScreenButtonSize);
+        int y = Math.Clamp(view.Height * this.config.ButtonY / 100, 0, view.Height - ScreenButtonSize);
+        return new Rectangle(x, y, ScreenButtonSize, ScreenButtonSize);
+    }
+
+    private bool ScreenButtonVisible => this.config.ShowScreenButton && Context.IsPlayerFree && Game1.activeClickableMenu == null;
+
+    /*********
+    ** Drawing
+    *********/
+    private void DrawChestButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area)
+    {
+        Ui.Box(b, area);
+        this.icon ??= ItemRegistry.Create("(BC)130");   // the game's chest
+        int inner = area.Width - 16;
+        Ui.Item(b, this.icon, area.X + 8, area.Y + 8, inner);
     }
 
     private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
     {
-        if (ChestMenu is not ItemGrabMenu menu)
-            return;
-
-        Rectangle area = ListButtonArea(menu);
-        Ui.Box(e.SpriteBatch, area);
-        this.icon ??= ItemRegistry.Create("(BC)130");   // the game's chest
-        Ui.Item(e.SpriteBatch, this.icon, area.X + (area.Width - 56) / 2, area.Y + (area.Height - 56) / 2, 56);
+        if (OpenStorage != null)
+            this.DrawChestButton(e.SpriteBatch, ListButtonArea());
     }
 
+    private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
+    {
+        if (this.ScreenButtonVisible)
+            this.DrawChestButton(e.SpriteBatch, this.ScreenButtonArea());
+    }
+
+    /*********
+    ** Input
+    *********/
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
-        // remember the last chest looked in, however it was opened
-        if (ChestMenu?.context is Chest chest)
-            this.lastChest = chest;
+        object? open = OpenStorage;
+        if (open != null)
+            this.lastUsed = open;   // however it was opened
+        else if (this.afterClose != null)
+        {
+            this.afterClose();
+            this.afterClose = null;
+        }
     }
 
     // high priority, so the key is claimed before the game and most mods act on it
@@ -75,71 +143,93 @@ public class ModEntry : Mod
         if (!Context.IsWorldReady)
             return;
 
-        // the list button on a chest screen
         if (e.Button == SButton.MouseLeft)
-        {
-            if (ChestMenu is ItemGrabMenu open)
-            {
-                Vector2 p = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
-                if (ListButtonArea(open).Contains((int)p.X, (int)p.Y) && open.readyToClose())
-                {
-                    this.Helper.Input.Suppress(e.Button);
-                    Game1.playSound("bigSelect");
-                    open.exitThisMenu(false);
-                    this.OpenList();
-                }
-            }
-            return;
-        }
+            this.OnTap(e);
+        else if (e.Button == this.config.OpenKey)
+            this.OnOpenKey(e.Button);
+    }
 
-        if (e.Button != this.config.OpenKey)
+    private void OnTap(ButtonPressedEventArgs e)
+    {
+        bool onChestScreen = OpenStorage != null;
+        if (!onChestScreen && !this.ScreenButtonVisible)
+            return;
+
+        // the buttons are drawn at UI scale, so convert the tap to match
+        Vector2 p = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+        Rectangle area = onChestScreen ? ListButtonArea() : this.ScreenButtonArea();
+        if (!area.Contains((int)p.X, (int)p.Y))
             return;
 
         IClickableMenu? menu = Game1.activeClickableMenu;
-        if (menu is BrowserMenu || ChestMenu != null)
+        if (menu != null && !menu.readyToClose())
+            return;
+
+        this.Helper.Input.Suppress(e.Button);   // don't also move an item, walk or use a tool
+        Game1.playSound("bigSelect");
+        menu?.exitThisMenu(false);
+        this.OpenList();
+    }
+
+    private void OnOpenKey(SButton button)
+    {
+        IClickableMenu? menu = Game1.activeClickableMenu;
+        if (menu is BrowserMenu || OpenStorage != null)
         {
             // the same key closes it again
-            this.Helper.Input.Suppress(e.Button);
+            this.Helper.Input.Suppress(button);
             if (menu!.readyToClose())
                 menu.exitThisMenu();
         }
         else if (menu == null && Context.IsPlayerFree && !Game1.player.UsingTool && !Game1.player.isEating)
         {
-            this.Helper.Input.Suppress(e.Button);
+            this.Helper.Input.Suppress(button);
             this.OpenDefaultChest();
         }
         else if (menu is GameMenu gameMenu && gameMenu.GetCurrentPage() is InventoryPage page && page.readyToClose())
         {
-            this.Helper.Input.Suppress(e.Button);
+            this.Helper.Input.Suppress(button);
             menu.exitThisMenu(false);
             this.OpenDefaultChest();
         }
     }
 
-    /// <summary>Open the last chest used, else one nearby, else the first one.</summary>
+    /*********
+    ** Opening
+    *********/
+    /// <summary>Open the last storage used, else a chest nearby, else any chest.</summary>
     private void OpenDefaultChest()
     {
-        var chests = ChestIndex.Find().Where(p => !p.Hidden).ToList();
-        ChestEntry? entry = chests.FirstOrDefault(p => p.Chest == this.lastChest)
-            ?? chests.FirstOrDefault(p => p.Location == Game1.currentLocation)
-            ?? chests.FirstOrDefault();
+        var entries = ChestIndex.Find().Where(p => !p.Hidden).ToList();
+        ChestEntry? entry = entries.FirstOrDefault(p => p.Key == this.lastUsed)
+            ?? entries.FirstOrDefault(p => p.IsChest && p.Location == Game1.currentLocation)
+            ?? entries.FirstOrDefault(p => p.IsChest)
+            ?? entries.FirstOrDefault();
 
         if (entry == null)
-            Game1.showRedMessage("You don't have a chest yet.");
+            Game1.showRedMessage("Nothing to open yet.");
         else
-            this.OpenChest(entry);
+            this.Open(entry);
     }
 
     private void OpenList()
     {
-        Game1.activeClickableMenu = new BrowserMenu(this.state, this.OpenChest, () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft));
+        Game1.activeClickableMenu = new BrowserMenu(this.state, this.Open, () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft));
     }
 
-    private void OpenChest(ChestEntry entry)
+    private void Open(ChestEntry entry)
     {
+        if (entry.InUse())
+        {
+            Game1.showRedMessage("Another player is using that.");
+            return;
+        }
+
+        this.afterClose?.Invoke();   // finish with the previous one first
         Game1.playSound("openChest");
-        if (!ChestIndex.Open(entry))
-            Game1.showRedMessage("Another player is using that chest.");
+        entry.Show();
+        this.lastUsed = entry.Key;
+        this.afterClose = entry.AfterClose;
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -150,8 +240,11 @@ public class ModEntry : Mod
             return;
 
         menu.Register(this.ModManifest,
-            reset: () => this.config = new ModConfig(),
+            reset: () => this.config = new ModConfig { ConfigVersion = CurrentConfigVersion },
             save: () => this.Helper.WriteConfig(this.config));
         menu.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v, () => "Open chest key");
+        menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Chest icon on game screen");
+        menu.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v, () => "Icon left-right (%)", min: 0, max: 100);
+        menu.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v, () => "Icon up-down (%)", min: 0, max: 100);
     }
 }

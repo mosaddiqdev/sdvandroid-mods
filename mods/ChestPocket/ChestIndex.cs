@@ -2,125 +2,176 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewValley;
+using StardewValley.Buildings;
 using StardewValley.Locations;
 using StardewValley.Menus;
+using StardewValley.Mods;
 using StardewValley.Objects;
+using SObject = StardewValley.Object;
 
 namespace ChestPocket;
 
-/// <summary>One chest the player can open.</summary>
+/// <summary>One place items are stored, which can be listed and opened.</summary>
 internal class ChestEntry
 {
     // the same keys Chests Anywhere uses, so names and groups set there carry over
-    private const string NameKey = "Pathoschild.ChestsAnywhere/Name";
-    private const string GroupKey = "Pathoschild.ChestsAnywhere/Category";
-    private const string HiddenKey = "Pathoschild.ChestsAnywhere/IsIgnored";
+    private const string SharedPrefix = "Pathoschild.ChestsAnywhere";
     private const string FavoriteKey = "You.ChestPocket/Favorite";
 
-    public Chest Chest { get; }
+    private readonly ModDataDictionary data;
+    private readonly string prefix, favoriteKey;
+
+    /// <summary>The game object holding the items, to recognise it again.</summary>
+    public object Key { get; }
     public GameLocation Location { get; }
     public string Place { get; }
     public string DefaultName { get; }
-    public bool IsFridge { get; }
 
-    public ChestEntry(Chest chest, GameLocation location, string place, string defaultName, bool isFridge)
+    public required Func<IList<Item>> GetItems { get; init; }
+    public required Action<SpriteBatch, Rectangle, float> DrawIcon { get; init; }
+    public required Action Show { get; init; }
+    public Func<bool> InUse { get; init; } = () => false;
+    public Func<Color?> Tint { get; init; } = () => null;
+    public Func<int> Capacity { get; init; } = () => 0;   // 0 = no limit
+    public Action? AfterClose { get; init; }
+    public bool IsChest { get; init; }
+
+    public ChestEntry(object key, ModDataDictionary data, GameLocation location, string place, string defaultName, string? section = null)
     {
-        this.Chest = chest;
+        this.Key = key;
+        this.data = data;
+        this.prefix = section == null ? SharedPrefix : $"{SharedPrefix}/{section}";
+        this.favoriteKey = section == null ? FavoriteKey : $"{FavoriteKey}/{section}";
         this.Location = location;
         this.Place = place;
         this.DefaultName = defaultName;
-        this.IsFridge = isFridge;
     }
 
     public string Name
     {
-        get => this.Read(NameKey) ?? this.DefaultName;
-        set => this.Write(NameKey, value == this.DefaultName ? null : value);
+        get => this.Read($"{this.prefix}/Name") ?? this.DefaultName;
+        set => this.Write($"{this.prefix}/Name", value == this.DefaultName ? null : value);
     }
 
     /// <summary>The sidebar group: the player's own, or the location.</summary>
     public string Group
     {
-        get => this.Read(GroupKey) ?? this.Place;
-        set => this.Write(GroupKey, value == this.Place ? null : value);
+        get => this.Read($"{this.prefix}/Category") ?? this.Place;
+        set => this.Write($"{this.prefix}/Category", value == this.Place ? null : value);
     }
 
     public bool Favorite
     {
-        get => this.Read(FavoriteKey) != null;
-        set => this.Write(FavoriteKey, value ? "true" : null);
+        get => this.Read(this.favoriteKey) != null;
+        set => this.Write(this.favoriteKey, value ? "true" : null);
     }
 
     public bool Hidden
     {
-        get => string.Equals(this.Read(HiddenKey), "true", StringComparison.OrdinalIgnoreCase);
-        set => this.Write(HiddenKey, value ? "true" : null);
+        get => string.Equals(this.Read($"{this.prefix}/IsIgnored"), "true", StringComparison.OrdinalIgnoreCase);
+        set => this.Write($"{this.prefix}/IsIgnored", value ? "true" : null);
     }
 
-    public IList<Item> Items => this.Chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID);
+    public List<Item> Items => this.GetItems().Where(item => item != null).ToList();
 
     public void Reset()
     {
-        foreach (string key in new[] { NameKey, GroupKey, HiddenKey, FavoriteKey })
-            this.Chest.modData.Remove(key);
+        foreach (string key in new[] { $"{this.prefix}/Name", $"{this.prefix}/Category", $"{this.prefix}/IsIgnored", this.favoriteKey })
+            this.data.Remove(key);
     }
 
     private string? Read(string key) =>
-        this.Chest.modData.TryGetValue(key, out string value) && !string.IsNullOrWhiteSpace(value) ? value : null;
+        this.data.TryGetValue(key, out string value) && !string.IsNullOrWhiteSpace(value) ? value : null;
 
     private void Write(string key, string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
-            this.Chest.modData.Remove(key);
+            this.data.Remove(key);
         else
-            this.Chest.modData[key] = value.Trim();
+            this.data[key] = value.Trim();
     }
 }
 
 internal static class ChestIndex
 {
-    /// <summary>Find every player chest and fridge, favourites first.</summary>
+    private const string AutoGrabberId = "(BC)165";
+
+    /// <summary>Find every place the player stores items, favourites first.</summary>
     public static List<ChestEntry> Find()
     {
         var found = new List<ChestEntry>();
         var names = new Dictionary<string, int>();
         bool junimoAdded = false;
 
-        void Add(Chest chest, GameLocation location, string place, string name, bool isFridge)
+        // number repeats: "Chest", "Chest 2", ...
+        string Unique(string place, string name)
         {
             string key = place + "/" + name;
             names[key] = names.TryGetValue(key, out int count) ? count + 1 : 1;
-            found.Add(new ChestEntry(chest, location, place, names[key] > 1 ? $"{name} {names[key]}" : name, isFridge));
+            return names[key] > 1 ? $"{name} {names[key]}" : name;
         }
 
         Utility.ForEachLocation(location =>
         {
             string place = string.IsNullOrWhiteSpace(location.DisplayName) ? location.Name : location.DisplayName;
 
-            if (location is FarmHouse house && house.fridgePosition != Point.Zero)
-                Add(house.fridge.Value, location, place, "Fridge", true);
-            else if (location is IslandFarmHouse island && island.visited.Value)
-                Add(island.fridge.Value, location, place, "Fridge", true);
-
+            // placed objects: chests, auto-grabbers, sprinkler attachments
             foreach (var pair in location.Objects.Pairs)
             {
-                if (pair.Value is not Chest chest || !chest.playerChest.Value)
-                    continue;
-
-                // every Junimo chest shares one inventory, so list it once
-                if (chest.SpecialChestType == Chest.SpecialChestTypes.JunimoChest)
+                SObject obj = pair.Value;
+                if (obj is Chest chest)
                 {
-                    if (junimoAdded)
+                    if (!chest.playerChest.Value)
                         continue;
-                    junimoAdded = true;
-                }
 
-                Add(chest, location, place, chest.DisplayName, false);
+                    // every Junimo chest shares one inventory, so list it once
+                    if (chest.SpecialChestType == Chest.SpecialChestTypes.JunimoChest)
+                    {
+                        if (junimoAdded)
+                            continue;
+                        junimoAdded = true;
+                    }
+                    found.Add(ForChest(chest, location, place, Unique(place, chest.DisplayName), colorPicker: true));
+                }
+                else if (obj.QualifiedItemId == AutoGrabberId && obj.heldObject.Value is Chest grabbed)
+                    found.Add(ForAutoGrabber(obj, grabbed, location, place, Unique(place, obj.DisplayName)));
+                else if (obj.IsSprinkler() && obj.heldObject.Value is SObject attachment)
+                {
+                    if ((attachment as Chest ?? attachment.heldObject.Value as Chest) is Chest inside)
+                        found.Add(ForChest(inside, location, place, Unique(place, obj.DisplayName), colorPicker: false));
+                }
+            }
+
+            // fridges
+            if (location is FarmHouse house && house.fridgePosition != Point.Zero)
+                found.Add(ForChest(house.fridge.Value, location, place, Unique(place, "Fridge"), colorPicker: false));
+            else if (location is IslandFarmHouse island && island.visited.Value)
+                found.Add(ForChest(island.fridge.Value, location, place, Unique(place, "Fridge"), colorPicker: false));
+
+            // dressers and other storage furniture
+            foreach (var furniture in location.furniture)
+            {
+                if (furniture is not StorageFurniture storage)
+                    continue;
+                if (storage.QualifiedItemId == "(F)CCFishTank" && location is CommunityCenter)
+                    continue;   // temporary bundle fish tank
+                found.Add(ForFurniture(storage, location, place, Unique(place, storage.DisplayName)));
+            }
+
+            // Junimo huts
+            foreach (Building building in location.buildings)
+            {
+                if (building is JunimoHut hut && hut.GetOutputChest() is Chest output)
+                    found.Add(ForHut(hut, output, location, place, Unique(place, "Junimo Hut")));
             }
             return true;
         });
+
+        // every shipping bin is the same bin, so list it once
+        found.Add(ForShippingBin(Game1.getFarm()));
 
         return found
             .OrderByDescending(p => p.Favorite)
@@ -129,16 +180,107 @@ internal static class ChestIndex
             .ToList();
     }
 
-    /// <summary>Open the game's own chest screen. Returns false if another player is using it.</summary>
-    public static bool Open(ChestEntry entry)
+    private static ChestEntry ForChest(Chest chest, GameLocation location, string place, string name, bool colorPicker)
     {
-        Chest chest = entry.Chest;
-        if (Context.IsMultiplayer && chest.GetMutex().IsLocked())
-            return false;
+        Color? Tint() => chest.playerChoiceColor.Value == Color.Black ? null : chest.playerChoiceColor.Value;
 
-        // the Android game handles item moves itself when given the menu this way
+        return new ChestEntry(chest, chest.modData, location, place, name)
+        {
+            IsChest = true,
+            GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
+            Capacity = () => chest.GetActualCapacity(),
+            Tint = Tint,
+            DrawIcon = (b, area, opacity) => Ui.Item(b, chest, area.X, area.Y, area.Width, opacity),
+            InUse = () => Context.IsMultiplayer && chest.GetMutex().IsLocked(),
+            // the colour picker only works for a chest in the room you're standing in
+            Show = () => ShowGrabMenu(chest, colorPicker && Game1.currentLocation == location)
+        };
+    }
+
+    private static ChestEntry ForAutoGrabber(SObject grabber, Chest chest, GameLocation location, string place, string name)
+    {
+        return new ChestEntry(chest, chest.modData, location, place, name)
+        {
+            GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
+            Capacity = () => chest.GetActualCapacity(),
+            DrawIcon = (b, area, opacity) => Ui.Item(b, grabber, area.X, area.Y, area.Width, opacity),
+            InUse = () => Context.IsMultiplayer && chest.GetMutex().IsLocked(),
+            Show = () => ShowGrabMenu(chest, colorPicker: false),
+            AfterClose = () =>
+            {
+                // the machine looks full or empty depending on its contents
+                chest.clearNulls();
+                grabber.showNextIndex.Value = !chest.isEmpty();
+            }
+        };
+    }
+
+    private static ChestEntry ForHut(JunimoHut hut, Chest chest, GameLocation location, string place, string name)
+    {
+        return new ChestEntry(chest, chest.modData, location, place, name)
+        {
+            GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
+            Capacity = () => chest.GetActualCapacity(),
+            DrawIcon = (b, area, opacity) => Ui.Picture(b, hut.texture.Value, hut.getSourceRectForMenu() ?? hut.getSourceRect(), area, opacity),
+            InUse = () => Context.IsMultiplayer && chest.GetMutex().IsLocked(),
+            Show = () => ShowGrabMenu(chest, colorPicker: false),
+            AfterClose = chest.clearNulls
+        };
+    }
+
+    private static ChestEntry ForFurniture(StorageFurniture furniture, GameLocation location, string place, string name)
+    {
+        return new ChestEntry(furniture, furniture.modData, location, place, name)
+        {
+            GetItems = () => furniture.heldItems,
+            DrawIcon = (b, area, opacity) => Ui.Item(b, furniture, area.X, area.Y, area.Width, opacity),
+            InUse = () => Context.IsMultiplayer && furniture.mutex.IsLocked(),
+            Show = furniture.ShowMenu   // the game's own dresser or tank screen
+        };
+    }
+
+    private static ChestEntry ForShippingBin(Farm farm)
+    {
+        string place = string.IsNullOrWhiteSpace(farm.DisplayName) ? farm.Name : farm.DisplayName;
+        return new ChestEntry(BinMenu.Key, farm.modData, farm, place, "Shipping Bin", section: "shipping-bin")
+        {
+            GetItems = () => farm.getShippingBin(Game1.player),
+            DrawIcon = (b, area, opacity) =>
+            {
+                if (BinPicture() is Texture2D texture)
+                    Ui.Picture(b, texture, texture.Bounds, area, opacity);
+                else
+                    Ui.Box(b, area);
+            },
+            Show = () => Game1.activeClickableMenu = new BinMenu(farm)
+        };
+    }
+
+    private static Texture2D? binPicture;
+    private static bool binPictureTried;
+
+    private static Texture2D? BinPicture()
+    {
+        if (!binPictureTried)
+        {
+            binPictureTried = true;
+            try
+            {
+                binPicture = Game1.content.Load<Texture2D>("Buildings/Shipping Bin");
+            }
+            catch (Exception)
+            {
+                // only the row's picture is missing
+            }
+        }
+        return binPicture;
+    }
+
+    /// <summary>Open the game's own chest screen. Android handles item moves itself when given the menu this way.</summary>
+    private static void ShowGrabMenu(Chest chest, bool colorPicker)
+    {
         var menu = new ItemGrabMenu(
-            inventory: entry.Items,
+            inventory: chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
             reverseGrab: true,
             showReceivingMenu: true,
             highlightFunction: InventoryMenu.highlightAllItems,
@@ -151,12 +293,11 @@ internal static class ChestIndex
             sourceItem: chest,
             context: chest
         );
-        if (entry.IsFridge)
+        if (!colorPicker)
         {
             menu.chestColorPicker = null;
             menu.colorPickerToggleButton = null;
         }
         Game1.activeClickableMenu = menu;
-        return true;
     }
 }

@@ -1,8 +1,8 @@
 {
   "Name": "Chest Pocket",
   "Author": "You",
-  "Version": "1.1.0",
-  "Description": "Open any of your chests from anywhere. Built for touch screens.",
+  "Version": "1.2.0",
+  "Description": "Open your chests, fridge, dressers, huts and shipping bin from anywhere. Built for touch screens.",
   "UniqueID": "You.ChestPocket",
   "EntryDll": "ChestPocket.dll",
   "MinimumApiVersion": "4.1.0",

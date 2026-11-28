@@ -51,6 +51,14 @@ internal static class Ui
         item.drawInMenu(b, position, size / 64f, opacity, 0.9f, StackDrawType.Draw, Color.White, false);
     }
 
+    /// <summary>A texture region fitted inside an area, keeping its shape.</summary>
+    public static void Picture(SpriteBatch b, Texture2D texture, Rectangle source, Rectangle area, float opacity)
+    {
+        float scale = Math.Min(area.Width / (float)source.Width, area.Height / (float)source.Height);
+        int width = (int)(source.Width * scale), height = (int)(source.Height * scale);
+        b.Draw(texture, new Rectangle(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height), source, Color.White * opacity);
+    }
+
     /// <summary>A pixel-art triangle for the scroll buttons.</summary>
     public static void Arrow(SpriteBatch b, Rectangle r, bool up)
     {

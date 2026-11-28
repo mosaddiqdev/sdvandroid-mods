@@ -4,7 +4,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 
 | Folder | Mod | What it does |
 |---|---|---|
-| `mods/ChestPocket` | Chest Pocket | Open any chest from anywhere, with search, favorites and groups |
+| `mods/ChestPocket` | Chest Pocket | Open chests, fridge, dressers, huts and the shipping bin from anywhere |
 | `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
 
 ## Build with GitHub Actions

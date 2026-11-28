@@ -6,7 +6,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
 using StardewValley.Menus;
-using StardewValley.Objects;
 
 namespace ChestPocket;
 
@@ -80,7 +79,7 @@ internal class BrowserMenu : IClickableMenu
 
         // a search looks through every chest, whichever group is selected
         this.shown = this.state.Search.Length > 0
-            ? visible.Where(p => this.Matches(p.Name) || p.Items.Any(item => item != null && this.Matches(item.DisplayName))).ToList()
+            ? visible.Where(p => this.Matches(p.Name) || p.Items.Any(item => this.Matches(item.DisplayName))).ToList()
             : visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group)).ToList();
         this.Layout();
     }
@@ -116,7 +115,7 @@ internal class BrowserMenu : IClickableMenu
                 this.Add(new Rectangle(searchRight - 120, top, 112, 64), "Clear", () => { this.state.Search = ""; this.state.FirstRow = 0; this.Filter(); });
                 searchRight -= 120;
             }
-            this.Add(new Rectangle(this.list.X, top, searchRight - this.list.X - 8, 64), searching ? $"Search: {this.state.Search}" : "Search items or chests",
+            this.Add(new Rectangle(this.list.X, top, searchRight - this.list.X - 8, 64), searching ? $"Search: {this.state.Search}" : "Search items or names",
                 () => this.Ask("Search", this.state.Search, text => { this.state.Search = text; this.state.FirstRow = 0; }), searching);
 
             int arrowX = right - ArrowWidth;
@@ -127,7 +126,7 @@ internal class BrowserMenu : IClickableMenu
         {
             int w = Math.Min(640, this.panel.Width - Pad * 2), x = this.panel.Center.X - w / 2, y = top + 84, half = (w - 8) / 2;
             int h = Math.Clamp((this.panel.Bottom - Pad - y) / 4, 56, 88);
-            this.Add(new Rectangle(x, y, w, h - 8), $"Name: {chest.Name}", () => this.Ask("Chest name", chest.Name, text => chest.Name = text));
+            this.Add(new Rectangle(x, y, w, h - 8), $"Name: {chest.Name}", () => this.Ask("Name", chest.Name, text => chest.Name = text));
             this.Add(new Rectangle(x, y + h, w, h - 8), $"Group: {chest.Group}", () => this.Ask("Group (empty = location)", chest.Group, text => chest.Group = text));
             this.Add(new Rectangle(x, y + h * 2, half, h - 8), chest.Favorite ? "Favorite: Yes" : "Favorite: No", () => chest.Favorite = !chest.Favorite, chest.Favorite);
             this.Add(new Rectangle(x + half + 8, y + h * 2, half, h - 8), chest.Hidden ? "Hidden: Yes" : "Hidden: No", () => chest.Hidden = !chest.Hidden, chest.Hidden);
@@ -359,7 +358,7 @@ internal class BrowserMenu : IClickableMenu
 
         if (this.page == Page.List)
         {
-            Ui.Text(b, new Rectangle(this.sidebar.X + 8, top, this.sidebar.Width - 8, 64), $"Chests ({this.shown.Count})");
+            Ui.Text(b, new Rectangle(this.sidebar.X + 8, top, this.sidebar.Width - 8, 64), $"Storage ({this.shown.Count})");
             this.DrawGroups(b);
             this.DrawRows(b);
         }
@@ -398,7 +397,7 @@ internal class BrowserMenu : IClickableMenu
         if (this.shown.Count == 0)
         {
             Ui.Text(b, new Rectangle(this.list.X, this.list.Y, this.list.Width, this.RowHeight),
-                this.state.Search.Length > 0 ? "Nothing found" : "No chests here yet", center: true);
+                this.state.Search.Length > 0 ? "Nothing found" : "Nothing stored here yet", center: true);
             return;
         }
 
@@ -409,16 +408,16 @@ internal class BrowserMenu : IClickableMenu
             float opacity = chest.Hidden ? 0.5f : 1f;
             Ui.Box(b, row);
 
-            // chest picture, with its paint colour underneath
-            Ui.Item(b, chest.Chest, row.X + 12, row.Y + 20, 64, opacity);
-            Color paint = chest.Chest.playerChoiceColor.Value;
-            if (paint != Color.Black)
+            // picture, with a chest's paint colour underneath
+            chest.DrawIcon(b, new Rectangle(row.X + 14, row.Y + (row.Height - 64) / 2, 64, 64), opacity);
+            if (chest.Tint() is Color paint)
                 Ui.Fill(b, new Rectangle(row.X + 20, row.Bottom - 20, 48, 8), paint);
 
             int textX = row.X + 88, textWidth = StarArea(row).X - textX - 8;
-            var items = chest.Items.Where(item => item != null).ToList();
+            var items = chest.Items;
+            int capacity = chest.Capacity();
             Ui.Text(b, new Rectangle(textX, row.Y + 8, textWidth, 36), chest.Name, opacity: opacity);
-            Ui.Text(b, new Rectangle(textX + textWidth / 2, row.Y + 8, textWidth / 2, 36), $"{chest.Place}  {items.Count}/{chest.Chest.GetActualCapacity()}", scale: 0.75f, opacity: 0.7f);
+            Ui.Text(b, new Rectangle(textX + textWidth / 2, row.Y + 8, textWidth / 2, 36), capacity > 0 ? $"{chest.Place}  {items.Count}/{capacity}" : $"{chest.Place}  {items.Count}", scale: 0.75f, opacity: 0.7f);
 
             // contents preview; search hits come first
             if (this.state.Search.Length > 0)

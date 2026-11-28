@@ -1,20 +1,22 @@
-# Chest Pocket 1.1.0
+# Chest Pocket 1.2.0
 
-Open your chests from anywhere, with a screen made for touch.
-
+Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
 
 ## Use
-- Press B (change it in Generic Mod Config Menu). It opens your last chest, or one nearby. Press again to close.
-  On a phone without a keyboard, add a B key with Custom Keys.
-- On a chest screen, tap the chest button beside the close button to see the list of all chests.
+- Press **P** (change it in Generic Mod Config Menu). It opens the last one you used, or a chest nearby. Press again to close.
+  On a phone without a keyboard, add a P key with Custom Keys, or turn on the screen icon.
+- On a chest screen, tap the chest button below the close button to see everything.
+- Optional chest icon on the game screen: turn on "Chest icon on game screen" in Generic Mod Config Menu (off by default).
 - Left column: All, Favorites, then places or your own groups. Drag to scroll.
-- Tap a chest to open the game's own chest screen.
 - Star: favorite (listed first). Edit: name, group, favorite, hide, reset.
-- Search finds chests by name or by the items inside, and highlights matches.
-- Drag the list, or use Up / Down.
-- Names, groups and hidden chests set in Chests Anywhere are reused.
+- Search finds storage by name or by the items inside.
+- Names, groups and hidden settings from Chests Anywhere are reused.
 
-## Not included (yet)
-Shipping bin, dressers, auto-grabbers, Junimo huts.
+## What's listed
+Chests (all kinds, including mini shipping bins and Junimo chests), fridges, dressers and other storage
+furniture, auto-grabbers, Junimo huts, sprinkler attachments that hold items, and the shipping bin.
+
+Shipping bin screen: tap a bag item to ship the whole stack; tap a bin item to take it back.
+
 Made for single player.
