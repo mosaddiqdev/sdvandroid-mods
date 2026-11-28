@@ -7,22 +7,11 @@ namespace ChestPocket;
 /// <summary>Moving whole stacks between the bag and the shipping bin. Each item is always in exactly one place.</summary>
 internal static class Transfer
 {
-    /// <summary>Put a bag item in the bin, topping up matching stacks first.</summary>
+    /// <summary>Put a bag item in the bin as its own entry, as the game does, so it can be taken back as it was.</summary>
     public static void Ship(IList<Item> bin, Item item, Action<Item> removeFromBag)
     {
-        foreach (Item slot in bin)
-        {
-            if (slot == null || !slot.canStackWith(item))
-                continue;
-
-            item.Stack = slot.addToStack(item);   // returns what didn't fit
-            if (item.Stack <= 0)
-                break;
-        }
-
-        if (item.Stack > 0)
-            bin.Add(item);
         removeFromBag(item);
+        bin.Add(item);
     }
 
     /// <summary>Take an item back. Whatever doesn't fit in the bag stays in the bin.</summary>

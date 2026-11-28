@@ -96,7 +96,7 @@ public class ModEntry : Mod
         return new Rectangle(x, y, ScreenButtonSize, ScreenButtonSize);
     }
 
-    private bool ScreenButtonVisible => this.config.ShowScreenButton && Context.IsPlayerFree && Game1.activeClickableMenu == null;
+    private bool ScreenButtonVisible => this.config.ShowScreenButton && Context.IsPlayerFree && Game1.activeClickableMenu == null && !Scene.Busy;
 
     /*********
     ** Drawing
@@ -181,7 +181,7 @@ public class ModEntry : Mod
             if (menu!.readyToClose())
                 menu.exitThisMenu();
         }
-        else if (menu == null && Context.IsPlayerFree && !Game1.player.UsingTool && !Game1.player.isEating)
+        else if (menu == null && Context.IsPlayerFree && !Scene.Busy && !Game1.player.UsingTool && !Game1.player.isEating)
         {
             this.Helper.Input.Suppress(button);
             this.OpenDefaultChest();

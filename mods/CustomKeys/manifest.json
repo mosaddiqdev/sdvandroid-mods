@@ -1,7 +1,7 @@
 {
   "Name": "Custom Keys",
   "Author": "You",
-  "Version": "0.9.1",
+  "Version": "0.9.2",
   "Description": "Add your own movable on-screen keys.",
   "UniqueID": "You.CustomKeys",
   "EntryDll": "CustomKeys.dll",

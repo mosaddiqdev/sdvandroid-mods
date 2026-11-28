@@ -17,9 +17,9 @@ public class ModEntry : Mod
     private KeyDef? heldKey;
     private bool keysHidden;
 
-    /// <summary>Whether keys are shown on the current screen. By default that's only while playing.</summary>
-    private bool OnKeyScreen => Context.IsPlayerFree && Game1.activeClickableMenu == null
-        || this.config.ShowKeysInMenus && Game1.activeClickableMenu is not (null or EditorMenu);
+    /// <summary>Whether keys are shown on the current screen. By default that's only while playing, and never during scenes.</summary>
+    private bool OnKeyScreen => !Scene.Busy && (Context.IsPlayerFree && Game1.activeClickableMenu == null
+        || this.config.ShowKeysInMenus && Game1.activeClickableMenu is not (null or EditorMenu));
 
     /// <summary>The hide button only applies while it's enabled, so disabling it can't strand hidden keys.</summary>
     private bool KeysHidden => this.config.ShowHideButton && this.keysHidden;

@@ -1,4 +1,4 @@
-# Custom Keys (v0.9.1, untested in game)
+# Custom Keys (v0.9.2, untested in game)
 
 Build: see the repository README.
 
@@ -23,3 +23,5 @@ Build: see the repository README.
 - No keys are added by default.
 - Keys are hidden when the game hides the HUD (some cutscenes).
 - Name uses the device keyboard; if unavailable, a built-in letter pad appears.
+
+Keys and buttons are hidden during cutscenes, festivals, night events and screen fades.

@@ -37,6 +37,8 @@ internal class BrowserMenu : IClickableMenu
     private List<string> groups = new();   // sidebar entries after "All" and "Favorites"
     private Page page = Page.List;
     private ChestEntry? editing;
+    private readonly Dictionary<ChestEntry, Search.Result> results = new();
+    private bool closeMatches;
     private Rectangle panel, sidebar, list;
 
     private bool sawFingerDown;
@@ -77,14 +79,48 @@ internal class BrowserMenu : IClickableMenu
         if (this.state.Group != null && !this.groups.Contains(this.state.Group))
             this.state.Group = null;
 
-        // a search looks through every chest, whichever group is selected
-        this.shown = this.state.Search.Length > 0
-            ? visible.Where(p => this.Matches(p.Name) || p.Items.Any(item => this.Matches(item.DisplayName))).ToList()
-            : visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group)).ToList();
+        // a search looks through everything, whichever group is selected
+        this.results.Clear();
+        this.closeMatches = false;
+        if (this.state.Search.Length > 0)
+        {
+            var contents = visible.Select(p => (Entry: p, Items: p.Items.Select(item => (item.DisplayName, item.getCategoryName() ?? "", item.Stack)).ToList())).ToList();
+            string[] words = Search.Words(this.state.Search);
+            foreach (bool fuzzy in new[] { false, true })   // forgive typos only if nothing matches as typed
+            {
+                foreach (var (entry, items) in contents)
+                {
+                    if (Search.Match(words, $"{entry.Name} {entry.Place} {entry.Group}", items, fuzzy) is Search.Result result)
+                        this.results[entry] = result;
+                }
+                this.closeMatches = fuzzy && this.results.Count > 0;
+                if (this.results.Count > 0)
+                    break;
+            }
+
+            this.shown = visible
+                .Where(this.results.ContainsKey)
+                .OrderBy(p => this.results[p].Rank)
+                .ThenByDescending(p => p.Favorite)
+                .ThenByDescending(p => this.results[p].Count)
+                .ToList();
+        }
+        else
+            this.shown = visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group)).ToList();
         this.Layout();
     }
 
-    private bool Matches(string text) => text.Contains(this.state.Search, StringComparison.CurrentCultureIgnoreCase);
+    /// <summary>The heading above the groups; while searching, how much was found.</summary>
+    private string Heading()
+    {
+        if (this.state.Search.Length == 0)
+            return $"Storage ({this.shown.Count})";
+
+        int total = this.results.Values.Sum(p => p.Count);
+        if (this.closeMatches)
+            return $"Close ({this.shown.Count})";
+        return total > 0 ? $"{total} in {this.shown.Count}" : $"Found ({this.shown.Count})";
+    }
 
     private void Layout()
     {
@@ -254,8 +290,8 @@ internal class BrowserMenu : IClickableMenu
             }
             else if (StarArea(row).Contains(x, y))
             {
-                Game1.playSound("smallSelect");
                 chest.Favorite = !chest.Favorite;   // stays in place until the list is next rebuilt
+                Game1.playSound(chest.Favorite ? "coin" : "cancel");
                 if (this.state.FavoritesOnly)
                     this.Filter();
             }
@@ -358,7 +394,7 @@ internal class BrowserMenu : IClickableMenu
 
         if (this.page == Page.List)
         {
-            Ui.Text(b, new Rectangle(this.sidebar.X + 8, top, this.sidebar.Width - 8, 64), $"Storage ({this.shown.Count})");
+            Ui.Text(b, new Rectangle(this.sidebar.X + 8, top, this.sidebar.Width - 8, 64), this.Heading());
             this.DrawGroups(b);
             this.DrawRows(b);
         }
@@ -417,17 +453,20 @@ internal class BrowserMenu : IClickableMenu
             var items = chest.Items;
             int capacity = chest.Capacity();
             Ui.Text(b, new Rectangle(textX, row.Y + 8, textWidth, 36), chest.Name, opacity: opacity);
-            Ui.Text(b, new Rectangle(textX + textWidth / 2, row.Y + 8, textWidth / 2, 36), capacity > 0 ? $"{chest.Place}  {items.Count}/{capacity}" : $"{chest.Place}  {items.Count}", scale: 0.75f, opacity: 0.7f);
+            Search.Result? result = this.state.Search.Length > 0 ? this.results.GetValueOrDefault(chest) : null;
+            string detail = result is { Count: > 0 } ? $"{result.Count} found" : capacity > 0 ? $"{items.Count}/{capacity}" : $"{items.Count}";
+            Ui.Text(b, new Rectangle(textX + textWidth / 2, row.Y + 8, textWidth / 2, 36), $"{chest.Place}  {detail}", scale: 0.75f, opacity: 0.7f);
 
             // contents preview; search hits come first
-            if (this.state.Search.Length > 0)
-                items = items.OrderByDescending(item => this.Matches(item.DisplayName)).ToList();
+            var preview = items.Select((item, index) => (Item: item, Hit: result?.Items.Contains(index) == true))
+                .OrderByDescending(p => p.Hit)
+                .ToList();
             int slots = Math.Max(0, textWidth / 60);
-            for (int s = 0; s < Math.Min(slots, items.Count); s++)
+            for (int s = 0; s < Math.Min(slots, preview.Count); s++)
             {
-                if (this.state.Search.Length > 0 && this.Matches(items[s].DisplayName))
+                if (preview[s].Hit)
                     Ui.Fill(b, new Rectangle(textX + s * 60, row.Y + 46, 58, 58), Ui.Selected * 0.8f);
-                Ui.Item(b, items[s], textX + s * 60 + 3, row.Y + 49, 52, opacity);
+                Ui.Item(b, preview[s].Item, textX + s * 60 + 3, row.Y + 49, 52, opacity);
             }
             if (items.Count == 0)
                 Ui.Text(b, new Rectangle(textX, row.Y + 52, textWidth, 48), "Empty", opacity: 0.6f);

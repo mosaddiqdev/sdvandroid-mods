@@ -70,30 +70,46 @@ internal static class Ui
         }
     }
 
-    /// <summary>A pixel-art star: gold when on, faint when off.</summary>
+    /// <summary>A pixel-art star. On: solid gold on a lit button. Off: just a faint outline.</summary>
     public static void Star(SpriteBatch b, Rectangle r, bool on)
     {
         string[] art =
         {
-            ".....#.....",
-            "....###....",
-            "....###....",
-            "###########",
-            ".#########.",
-            "..#######..",
-            "..#######..",
-            ".####.####.",
-            ".##.....##."
+            "......#......",
+            ".....###.....",
+            ".....###.....",
+            "....#####....",
+            "#############",
+            ".###########.",
+            "..#########..",
+            "...#######...",
+            "...#######...",
+            "..#########..",
+            "..####.####..",
+            ".###.....###.",
+            ".#.........#."
         };
-        const int unit = 4;
-        int left = r.X + (r.Width - 11 * unit) / 2, top = r.Y + (r.Height - art.Length * unit) / 2;
-        Color color = on ? new Color(220, 123, 5) : Game1.textColor * 0.25f;
-        for (int y = 0; y < art.Length; y++)
+        const int unit = 4, size = 13;
+        if (on)
+            Box(b, new Rectangle(r.Center.X - 34, r.Center.Y - 34, 68, 68), selected: true);
+
+        int left = r.Center.X - size * unit / 2, top = r.Center.Y - size * unit / 2;
+        bool Solid(int x, int y) => x >= 0 && y >= 0 && x < size && y < size && art[y][x] == '#';
+        for (int y = 0; y < size; y++)
         {
-            for (int x = 0; x < art[y].Length; x++)
+            for (int x = 0; x < size; x++)
             {
-                if (art[y][x] == '#')
-                    Fill(b, new Rectangle(left + x * unit, top + y * unit, unit, unit), color);
+                if (!Solid(x, y))
+                    continue;
+
+                bool edge = !Solid(x - 1, y) || !Solid(x + 1, y) || !Solid(x, y - 1) || !Solid(x, y + 1);
+                if (!edge && !on)
+                    continue;
+
+                Color color = on
+                    ? edge ? new Color(120, 55, 5) : new Color(255, 225, 40)
+                    : Game1.textColor * 0.45f;
+                Fill(b, new Rectangle(left + x * unit, top + y * unit, unit, unit), color);
             }
         }
     }
