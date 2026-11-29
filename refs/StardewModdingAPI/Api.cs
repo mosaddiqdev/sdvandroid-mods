@@ -21,10 +21,39 @@ namespace StardewModdingAPI
     public interface IModHelper
     {
         IModEvents Events { get; }
+        IGameContentHelper GameContent { get; }
         IInputHelper Input { get; }
         IModRegistry ModRegistry { get; }
         TConfig ReadConfig<TConfig>() where TConfig : class, new();
         void WriteConfig<TConfig>(TConfig config) where TConfig : class, new();
+    }
+
+    public interface IGameContentHelper : IModLinked
+    {
+        bool InvalidateCache(string assetName);
+    }
+
+    public interface IAssetName
+    {
+        bool IsEquivalentTo(string? assetName, bool useBaseName = false);
+    }
+
+    public interface IAssetInfo
+    {
+    }
+
+    public interface IAssetData<TValue> : IAssetInfo where TValue : notnull
+    {
+        TValue Data { get; }
+    }
+
+    public interface IAssetData : IAssetData<object>
+    {
+        IAssetDataForDictionary<TKey, TValue> AsDictionary<TKey, TValue>();
+    }
+
+    public interface IAssetDataForDictionary<TKey, TValue> : IAssetData<System.Collections.Generic.IDictionary<TKey, TValue>>
+    {
     }
 
     public interface IModRegistry : IModLinked
@@ -60,8 +89,27 @@ namespace StardewModdingAPI
 
 namespace StardewModdingAPI.Events
 {
+    public enum AssetEditPriority
+    {
+        Early = -1000,
+        Default = 0,
+        Late = 1000
+    }
+
+    public class AssetRequestedEventArgs : EventArgs
+    {
+        public IAssetName NameWithoutLocale => null!;
+        public void Edit(Action<IAssetData> apply, AssetEditPriority priority = AssetEditPriority.Default, string? onBehalfOf = null) { }
+    }
+
+    public interface IContentEvents
+    {
+        event EventHandler<AssetRequestedEventArgs> AssetRequested;
+    }
+
     public interface IModEvents
     {
+        IContentEvents Content { get; }
         IDisplayEvents Display { get; }
         IGameLoopEvents GameLoop { get; }
         IInputEvents Input { get; }

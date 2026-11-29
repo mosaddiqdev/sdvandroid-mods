@@ -1,0 +1,12 @@
+{
+  "Name": "Fair Kiln",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "The charcoal kiln turns 1 wood into 1 coal. Both amounts can be changed.",
+  "UniqueID": "You.FairKiln",
+  "EntryDll": "FairKiln.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
