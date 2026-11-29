@@ -489,7 +489,8 @@ internal class BrowserMenu : IClickableMenu
     public override void draw(SpriteBatch b)
     {
         Ui.Fill(b, new Rectangle(0, 0, this.width, this.height), Color.Black * 0.5f);
-        Ui.Panel(b, this.panel);
+        if (this.page != Page.Edit)
+            Ui.Panel(b, this.panel);   // the edit page is just its card
 
         if (this.page == Page.List)
         {

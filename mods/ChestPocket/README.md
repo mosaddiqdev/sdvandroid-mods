@@ -1,4 +1,4 @@
-# Chest Pocket 1.6.0
+# Chest Pocket 1.6.1
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -30,5 +30,8 @@ Shipping bin screen: your bag on the left, the bin on the right (newest first). 
 tap a bin item to take it back. The top shows roughly what you'll earn tonight.
 
 The screen icon and the P key are off during cutscenes, festivals and night events.
+
+In single player, time stays still while the list or a storage screen is open. In co-op it keeps running, the same as
+with any chest. If something moves the clock anyway, the SMAPI log gets a warning starting "The clock moved while".
 
 Made for single player.

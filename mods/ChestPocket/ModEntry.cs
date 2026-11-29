@@ -30,6 +30,9 @@ public class ModEntry : Mod
     private object? lastUsed;
     private Action? afterClose;
     private Item? icon;
+    private int heldInterval = -1;   // -1 = not holding the clock
+    private int heldTime;
+    private bool reportedClock;
 
     public override void Entry(IModHelper helper)
     {
@@ -129,6 +132,8 @@ public class ModEntry : Mod
     *********/
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
+        this.HoldClock();
+
         object? open = OpenStorage;
         if (open != null)
             this.lastUsed = open;   // however it was opened
@@ -137,6 +142,39 @@ public class ModEntry : Mod
             this.afterClose();
             this.afterClose = null;
         }
+    }
+
+    /// <summary>
+    /// Keep time still while the chest list or a storage screen is open in single player. The game should already do this;
+    /// this is a second lock, and it writes to the SMAPI log if anything moved the clock anyway.
+    /// </summary>
+    private void HoldClock()
+    {
+        bool open = Context.IsWorldReady && (Game1.activeClickableMenu is BrowserMenu || OpenStorage != null);
+        if (!open || Game1.IsMultiplayer)   // co-op time is shared, so leave it alone
+        {
+            this.heldInterval = -1;
+            return;
+        }
+
+        if (this.heldInterval < 0)
+        {
+            // keep some room below the next 10-minute step
+            this.heldInterval = Math.Min(Game1.gameTimeInterval, 5000);
+            this.reportedClock = false;
+        }
+        else if (!this.reportedClock && (Game1.gameTimeInterval != this.heldInterval || Game1.timeOfDay != this.heldTime))
+        {
+            this.reportedClock = true;
+            this.Monitor.Log(
+                $"The clock moved while {Game1.activeClickableMenu?.GetType().Name} was open ({this.heldTime} -> {Game1.timeOfDay}, "
+                + $"step {this.heldInterval} -> {Game1.gameTimeInterval}, game says time should pass: {Game1.shouldTimePass()}, "
+                + $"viewing location: {Game1.player.viewingLocation.Value ?? "none"}). Holding it.",
+                LogLevel.Warn);
+        }
+
+        Game1.gameTimeInterval = this.heldInterval;
+        this.heldTime = Game1.timeOfDay;
     }
 
     // high priority, so the key is claimed before the game and most mods act on it
