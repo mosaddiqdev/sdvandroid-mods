@@ -1,4 +1,4 @@
-# Chest Pocket 1.5.0
+# Chest Pocket 1.6.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -14,6 +14,13 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - Search finds items by name or kind ("fish", "seed"), and storage by name, place or group. Words can be in any order,
   small typos are forgiven, and it shows how many you have in each place.
 - Names, groups and hidden settings from Chests Anywhere are reused.
+
+## Edit screen
+Name, group, order (lower numbers are listed first, after favorites), favorite, hidden and reset.
+
+With the Automate mod installed, chests also get "put items in" and "take items out": Yes, First (use this chest before
+others) or Never. They are saved the way Automate and Chests Anywhere save them. Automate picks up a change the next
+day, or when a machine or chest is added to or removed from that group.
 
 ## What's listed
 Chests (all kinds, including mini shipping bins and Junimo chests), fridges, dressers and other storage

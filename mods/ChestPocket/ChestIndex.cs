@@ -21,6 +21,10 @@ internal class ChestEntry
     private const string SharedPrefix = "Pathoschild.ChestsAnywhere";
     private const string FavoriteKey = "You.ChestPocket/Favorite";
 
+    // Automate's own keys and values ("Allow" is the default and isn't stored)
+    private const string AutomateStoreKey = "Pathoschild.Automate/StoreItems";
+    private const string AutomateTakeKey = "Pathoschild.Automate/TakeItems";
+
     private readonly ModDataDictionary data;
     private readonly string prefix, favoriteKey;
 
@@ -38,6 +42,29 @@ internal class ChestEntry
     public Func<int> Capacity { get; init; } = () => 0;   // 0 = no limit
     public Action? AfterClose { get; init; }
     public bool IsChest { get; init; }
+    public bool CanAutomateStore { get; init; }   // only true when Automate is installed
+    public bool CanAutomateTake { get; init; }
+
+    /// <summary>The player's sort number; 0 for none. Lower comes first.</summary>
+    public int Order
+    {
+        get => int.TryParse(this.Read($"{this.prefix}/Order"), out int order) ? order : 0;
+        set => this.Write($"{this.prefix}/Order", value > 0 ? value.ToString() : null);
+    }
+
+    /// <summary>Whether Automate puts items here: "Allow", "Prefer" or "Disable".</summary>
+    public string AutomateStore
+    {
+        get => this.Read(AutomateStoreKey) ?? "Allow";
+        set => this.Write(AutomateStoreKey, value == "Allow" ? null : value);
+    }
+
+    /// <summary>Whether Automate takes items from here: "Allow", "Prefer" or "Disable".</summary>
+    public string AutomateTake
+    {
+        get => this.Read(AutomateTakeKey) ?? "Allow";
+        set => this.Write(AutomateTakeKey, value == "Allow" ? null : value);
+    }
 
     public ChestEntry(object key, ModDataDictionary data, GameLocation location, string place, string defaultName, string? section = null)
     {
@@ -79,8 +106,12 @@ internal class ChestEntry
 
     public void Reset()
     {
-        foreach (string key in new[] { $"{this.prefix}/Name", $"{this.prefix}/Category", $"{this.prefix}/IsIgnored", this.favoriteKey })
+        foreach (string key in new[] { $"{this.prefix}/Name", $"{this.prefix}/Category", $"{this.prefix}/IsIgnored", $"{this.prefix}/Order", this.favoriteKey })
             this.data.Remove(key);
+        if (this.CanAutomateStore)
+            this.data.Remove(AutomateStoreKey);
+        if (this.CanAutomateTake)
+            this.data.Remove(AutomateTakeKey);
     }
 
     private string? Read(string key) =>
@@ -175,6 +206,7 @@ internal static class ChestIndex
 
         return found
             .OrderByDescending(p => p.Favorite)
+            .ThenBy(p => p.Order == 0 ? int.MaxValue : p.Order)
             .ThenBy(p => p.Group, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -187,6 +219,9 @@ internal static class ChestIndex
         return new ChestEntry(chest, chest.modData, location, place, name)
         {
             IsChest = true,
+            // Automate adds these tags to the chests it can use
+            CanAutomateStore = chest.HasContextTag("automate_storage") && !chest.HasContextTag("automate_storage_take"),
+            CanAutomateTake = chest.HasContextTag("automate_storage"),
             GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
             Capacity = () => chest.GetActualCapacity(),
             Tint = Tint,
@@ -207,6 +242,8 @@ internal static class ChestIndex
     {
         return new ChestEntry(chest, chest.modData, location, place, name)
         {
+            CanAutomateStore = chest.HasContextTag("automate_storage") && !chest.HasContextTag("automate_storage_take"),
+            CanAutomateTake = chest.HasContextTag("automate_storage"),
             GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
             Capacity = () => chest.GetActualCapacity(),
             DrawIcon = (b, area, opacity) => Ui.BigObject(b, grabber, area, opacity),
@@ -225,6 +262,8 @@ internal static class ChestIndex
     {
         return new ChestEntry(chest, chest.modData, location, place, name)
         {
+            CanAutomateStore = chest.HasContextTag("automate_storage") && !chest.HasContextTag("automate_storage_take"),
+            CanAutomateTake = chest.HasContextTag("automate_storage"),
             GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
             Capacity = () => chest.GetActualCapacity(),
             DrawIcon = (b, area, opacity) => Ui.Picture(b, hut.texture.Value, hut.getSourceRectForMenu() ?? hut.getSourceRect(), area, opacity),

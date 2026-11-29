@@ -179,42 +179,90 @@ internal class BrowserMenu : IClickableMenu
 
     private void LayoutEdit(ChestEntry chest)
     {
-        int w = Math.Min(760, this.panel.Width - Pad * 2), h = Math.Min(420, this.panel.Height - Pad * 2);
+        bool automate = chest.CanAutomateStore || chest.CanAutomateTake;
+        int w = Math.Min(760, this.panel.Width - Pad * 2);
+        int row = this.panel.Height < (automate ? 500 : 420) ? 46 : 54;
+        int h = 24 + 72 + 12 + (30 + row) + 12 + row + (automate ? 12 + 30 + row : 0) + 20 + row + 20;
         this.card = new Rectangle(this.panel.Center.X - w / 2, this.panel.Center.Y - h / 2, w, h);
-        int x = this.card.X + 24, inner = w - 48, half = (inner - 16) / 2;
+        int x = this.card.X + 24, inner = w - 48, half = (inner - 16) / 2, third = (inner - 24) / 3;
 
         void Done() { this.page = Page.List; this.editing = null; this.Refresh(); }
         var close = new Rectangle(this.card.Right - 24 - 56, this.card.Y + 24, 56, 56);
         this.Add(close, b => Ui.IconButton(b, close, Icon.Close, Theme.Muted), Done);
 
-        // spread the three rows over whatever height there is
-        int fieldsTop = this.card.Y + 24 + 72 + 12, footer = this.card.Bottom - 24 - 56;
-        int row = Math.Min(64, (footer - fieldsTop - 30 - 32) / 2);
+        void Label(SpriteBatch b, Rectangle below, string text) =>
+            Ui.Text(b, new Rectangle(below.X, below.Y - 30, below.Width, 28), text, Theme.Muted, bold: true, scale: 0.85f);
 
+        // name and group
         void Field(Rectangle area, string label, string value, Action tap) => this.Add(area, b =>
         {
-            Ui.Text(b, new Rectangle(area.X, area.Y - 30, area.Width, 28), label, Theme.Muted, bold: true, scale: 0.85f);
+            Label(b, area, label);
             Ui.Card(b, area, Theme.Surface);
             Ui.Text(b, new Rectangle(area.X + 14, area.Y, area.Width - 62, area.Height), value, Theme.Text, bold: true);
             Ui.Draw(b, Icon.Pencil, new Rectangle(area.Right - 38, area.Center.Y - 12, 24, 24), Theme.Muted);
         }, tap);
-        int fieldY = fieldsTop + 30;
-        Field(new Rectangle(x, fieldY, half, row), "Name", chest.Name, () => this.Ask("Name", chest.Name, text => chest.Name = text));
-        Field(new Rectangle(x + half + 16, fieldY, half, row), "Group", chest.Group, () => this.Ask("Group (empty = location)", chest.Group, text => chest.Group = text));
+        int y = this.card.Y + 24 + 72 + 12 + 30;
+        Field(new Rectangle(x, y, half, row), "Name", chest.Name, () => this.Ask("Name", chest.Name, text => chest.Name = text));
+        Field(new Rectangle(x + half + 16, y, half, row), "Group", chest.Group, () => this.Ask("Group (empty = location)", chest.Group, text => chest.Group = text));
+        y += row + 12;
+
+        // order stepper, favorite, hidden
+        var order = new Rectangle(x, y, third, row);
+        var less = new Rectangle(order.Right - 144, y, 48, row);
+        var value = new Rectangle(order.Right - 96, y, 48, row);
+        var more = new Rectangle(order.Right - 48, y, 48, row);
+        this.Add(less, null, () => chest.Order = Math.Max(0, chest.Order - 1));
+        this.Add(more, null, () => chest.Order = Math.Min(999, chest.Order + 1));
+        this.Add(value, null, () => this.Ask("Order (empty = none)", chest.Order == 0 ? "" : chest.Order.ToString(),
+            text => chest.Order = int.TryParse(text, out int number) ? Math.Clamp(number, 0, 999) : 0));
+        this.Add(order, b =>
+        {
+            Ui.Card(b, order, Theme.Raised);
+            Ui.Text(b, new Rectangle(order.X + 14, order.Y, order.Width - 160, order.Height), "Order", Theme.Text, bold: true);
+            Ui.Text(b, less, "-", Theme.Text, bold: true, center: true, scale: 1.3f);
+            Ui.Text(b, value, chest.Order == 0 ? "off" : chest.Order.ToString(), Theme.Accent, bold: true, center: true, scale: 0.9f);
+            Ui.Text(b, more, "+", Theme.Text, bold: true, center: true, scale: 1.3f);
+        }, () => { });
 
         void Toggle(Rectangle area, string label, bool on, Action tap) => this.Add(area, b =>
         {
             Ui.Card(b, area, Theme.Raised);
-            Ui.Text(b, new Rectangle(area.X + 14, area.Y, area.Width - 90, area.Height), label, Theme.Text, bold: true);
-            Ui.Check(b, area.Right - 52, area.Center.Y - 18, on);
+            Ui.Text(b, new Rectangle(area.X + 14, area.Y, area.Width - 74, area.Height), label, Theme.Text, bold: true);
+            Ui.Check(b, area.Right - 50, area.Center.Y - 18, on);
         }, tap);
-        int toggleY = fieldY + row + 16;
-        Toggle(new Rectangle(x, toggleY, half, row), "Favorite", chest.Favorite, () => chest.Favorite = !chest.Favorite);
-        Toggle(new Rectangle(x + half + 16, toggleY, half, row), "Hide from list", chest.Hidden, () => chest.Hidden = !chest.Hidden);
+        Toggle(new Rectangle(x + third + 12, y, third, row), "Favorite", chest.Favorite, () => chest.Favorite = !chest.Favorite);
+        Toggle(new Rectangle(x + (third + 12) * 2, y, third, row), "Hidden", chest.Hidden, () => chest.Hidden = !chest.Hidden);
+        y += row;
 
-        var reset = new Rectangle(x, footer, 180, 56);
+        // Automate: three choices side by side
+        if (automate)
+        {
+            y += 12 + 30;
+            void Choice(int left, string label, string current, Action<string> set)
+            {
+                int cell = half / 3;
+                var whole = new Rectangle(left, y, half, row);
+                this.Add(Rectangle.Empty, b => Label(b, whole, label), () => { });
+                foreach (var (index, key, text) in new[] { (0, "Allow", "Yes"), (1, "Prefer", "First"), (2, "Disable", "Never") })
+                {
+                    var area = new Rectangle(left + index * cell, y, cell - 4, row);
+                    this.Add(area, b => Ui.Button(b, area, text, primary: current == key), () => set(key));
+                }
+            }
+            if (chest.CanAutomateStore)
+                Choice(x, "Automate: put items in", chest.AutomateStore, v => chest.AutomateStore = v);
+            if (chest.CanAutomateTake)
+                Choice(x + half + 16, "Automate: take items out", chest.AutomateTake, v => chest.AutomateTake = v);
+            y += row;
+        }
+
+        y += 20;
+        var reset = new Rectangle(x, y, 180, row);
         this.Add(reset, b => Ui.Button(b, reset, "Reset", text: Theme.Danger), () => chest.Reset());
-        var done = new Rectangle(this.card.Right - 24 - 180, footer, 180, 56);
+        if (automate)
+            this.Add(Rectangle.Empty, b => Ui.Text(b, new Rectangle(reset.Right + 12, y, inner - 384, row),
+                "Automate applies changes next day", Theme.Faint, center: true, scale: 0.8f), () => { });
+        var done = new Rectangle(this.card.Right - 24 - 180, y, 180, row);
         this.Add(done, b => Ui.Button(b, done, "Done", primary: true), Done);
     }
 
@@ -465,7 +513,7 @@ internal class BrowserMenu : IClickableMenu
         }
 
         foreach (var button in this.buttons)
-            button.Draw?.Invoke(b);
+            button.Draw?.Invoke(b);   // areas with nothing to draw only take taps
     }
 
     private void DrawHeader(SpriteBatch b)
