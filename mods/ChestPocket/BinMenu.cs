@@ -13,7 +13,7 @@ internal class BinMenu : IClickableMenu
 {
     public static readonly object Key = new();   // identifies the bin among the storage entries
 
-    private const int Pad = 20, Gap = 6, Header = 56, Title = 52, Footer = 36, Rail = 64, Between = 32;
+    private const int Pad = 24, Gap = 6, Header = 56, Title = 52, Footer = 36, Rail = 64, Between = 32;
 
     private readonly Farm farm;
     private Rectangle panel, header, bag, bin, footer;
@@ -50,20 +50,21 @@ internal class BinMenu : IClickableMenu
         this.header = new Rectangle(left, top, right - left, Header);
         this.footer = new Rectangle(left, this.panel.Bottom - Pad - Footer, right - left, Footer);
 
-        int sectionWidth = (right - left - Between) / 2;
-        int gridTop = this.header.Bottom + 8 + Title, gridHeight = this.footer.Y - 8 - gridTop;
+        int sectionWidth = (right - left - Between) / 2;   // the cards extend 8px beyond each grid
+        int gridTop = this.header.Bottom + 8 + Title, gridHeight = this.footer.Y - 16 - gridTop;
 
         // the biggest slots which still show the whole bag at once
         this.cell = 48;
+        int usable = sectionWidth - 16;
         for (int size = 80; size >= 48; size -= 4)
         {
-            if ((sectionWidth + Gap) / (size + Gap) * ((gridHeight + Gap) / (size + Gap)) >= Game1.player.MaxItems)
+            if ((usable + Gap) / (size + Gap) * ((gridHeight + Gap) / (size + Gap)) >= Game1.player.MaxItems)
             {
                 this.cell = size;
                 break;
             }
         }
-        this.columns = Math.Max(1, (sectionWidth + Gap) / (this.cell + Gap));
+        this.columns = Math.Max(1, (usable + Gap) / (this.cell + Gap));
         this.rows = Math.Max(1, (gridHeight + Gap) / (this.cell + Gap));
 
         int gridWidth = this.columns * (this.cell + Gap) - Gap;
@@ -167,24 +168,28 @@ internal class BinMenu : IClickableMenu
         var binItems = this.BinItems;
         this.ClampPage(binItems.Count);
 
-        // header
-        Ui.Text(b, new Rectangle(this.header.X, this.header.Y, this.header.Width / 2, Header), "Shipping Bin");
-        Ui.Text(b, new Rectangle(this.header.Center.X, this.header.Y, this.header.Width / 2, Header), $"Tonight: about {binItems.Sum(Value):N0}g", center: true);
-        Ui.Fill(b, new Rectangle(this.header.X, this.header.Bottom + 2, this.header.Width, 3), Game1.textColor * 0.25f);
+        // header: title, then tonight's earnings as a badge
+        Ui.Text(b, new Rectangle(this.header.X, this.header.Y, 260, Header), "Shipping bin", Theme.Text, bold: true, scale: 1.15f);
+        string earnings = $"Tonight  ~{binItems.Sum(Value):N0}g";
+        int badgeWidth = Math.Min(Ui.TextWidth(earnings) + 36, this.header.Width - 270);
+        var badge = new Rectangle(this.header.Right - badgeWidth, this.header.Y + 4, badgeWidth, Header - 8);
+        Ui.Card(b, badge, Theme.Surface);
+        Ui.Text(b, new Rectangle(badge.X + 10, badge.Y, badge.Width - 20, badge.Height), earnings, Theme.Text, bold: true, center: true);
 
         // the two sides
         int titleY = this.bag.Y - Title;
-        int middle = this.header.X + this.header.Width / 2;
-        Ui.Fill(b, new Rectangle(middle - 1, titleY + 4, 3, this.footer.Y - titleY - 12), Game1.textColor * 0.25f);
-        Ui.Text(b, new Rectangle(this.bag.X, titleY, this.bag.Width, Title - 8), "Your bag");
+        foreach (Rectangle grid in new[] { this.bag, this.bin })
+            Ui.Card(b, new Rectangle(grid.X - 8, titleY, grid.Width + 16, this.footer.Y - titleY - 6), Theme.Surface);
+
+        Ui.Text(b, new Rectangle(this.bag.X + 4, titleY + 2, this.bag.Width, Title - 6), "Your bag", Theme.Muted, bold: true, scale: 0.9f);
         bool paged = binItems.Count > this.PerPage;
-        Ui.Text(b, new Rectangle(this.bin.X, titleY, this.bin.Width - (paged ? 128 : 0), Title - 8), $"In the bin ({binItems.Count})");
+        Ui.Text(b, new Rectangle(this.bin.X + 4, titleY + 2, this.bin.Width - (paged ? 128 : 0), Title - 6), $"In the bin  {binItems.Count}", Theme.Muted, bold: true, scale: 0.9f);
         if (paged)
         {
-            foreach (var (area, isUp) in new[] { (this.binUp, true), (this.binDown, false) })
+            foreach (var (area, icon) in new[] { (this.binUp, Icon.Up), (this.binDown, Icon.Down) })
             {
-                Ui.Box(b, area);
-                Ui.Arrow(b, area, isUp);
+                Ui.Card(b, area, Theme.Raised);
+                Ui.IconButton(b, area, icon, Theme.Text, 26);
             }
         }
 
@@ -192,7 +197,7 @@ internal class BinMenu : IClickableMenu
         for (int i = 0; i < Game1.player.MaxItems; i++)
         {
             Rectangle area = this.CellArea(this.bag, i);
-            Ui.Box(b, area);
+            Ui.Round(b, area, Theme.Raised);
             if (i < bagItems.Count && bagItems[i] is Item item)
                 Ui.Item(b, item, area.X + 4, area.Y + 4, area.Width - 8, Utility.highlightShippableObjects(item) ? 1f : 0.3f);
         }
@@ -203,16 +208,19 @@ internal class BinMenu : IClickableMenu
             Rectangle area = this.CellArea(this.bin, slot);
             if (first + slot >= binItems.Count)
             {
-                Ui.Fill(b, area, Game1.textColor * 0.07f);   // an empty place, kept quiet
+                Ui.Round(b, area, Theme.Text * 0.07f);   // an empty place, kept quiet
                 continue;
             }
 
             Item item = binItems[first + slot];
-            Ui.Box(b, area, item == this.lastShipped);
+            if (item == this.lastShipped)
+                Ui.Card(b, area, Theme.Selected, Theme.Accent);
+            else
+                Ui.Round(b, area, Theme.Raised);
             Ui.Item(b, item, area.X + 4, area.Y + 4, area.Width - 8);
         }
 
-        Ui.Text(b, this.footer, this.message, center: true, scale: 0.8f);
-        Ui.Button(b, this.CloseArea, "X");
+        Ui.Text(b, this.footer, this.message, Theme.Muted, center: true, scale: 0.85f);
+        Ui.IconButton(b, this.CloseArea, Icon.Close, Theme.Muted);
     }
 }

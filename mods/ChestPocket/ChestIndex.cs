@@ -193,12 +193,9 @@ internal static class ChestIndex
             DrawIcon = (b, area, opacity) =>
             {
                 if (Tint() != null)
-                {
-                    chest.fixLidFrame();   // a chest in a place not visited yet has no lid frame, which draws the wrong sprite
-                    chest.draw(b, area.X + (area.Width - 64) / 2, area.Y + area.Height / 2 - 28, opacity, true);   // painted chest, as the game draws it
-                }
+                    Ui.PaintedChest(b, chest, area, opacity);
                 else
-                    Ui.Item(b, chest, area.X, area.Y, area.Width, opacity);
+                    Ui.BigObject(b, chest, area, opacity);
             },
             InUse = () => Context.IsMultiplayer && chest.GetMutex().IsLocked(),
             // the colour picker only works for a chest in the room you're standing in
@@ -212,7 +209,7 @@ internal static class ChestIndex
         {
             GetItems = () => chest.GetItemsForPlayer(Game1.player.UniqueMultiplayerID),
             Capacity = () => chest.GetActualCapacity(),
-            DrawIcon = (b, area, opacity) => Ui.Item(b, grabber, area.X, area.Y, area.Width, opacity),
+            DrawIcon = (b, area, opacity) => Ui.BigObject(b, grabber, area, opacity),
             InUse = () => Context.IsMultiplayer && chest.GetMutex().IsLocked(),
             Show = () => ShowGrabMenu(chest, colorPicker: false),
             AfterClose = () =>
@@ -259,7 +256,7 @@ internal static class ChestIndex
                 if (BinPicture() is Texture2D texture)
                     Ui.Picture(b, texture, texture.Bounds, area, opacity);
                 else
-                    Ui.Box(b, area);
+                    Ui.Round(b, area, Theme.Raised);
             },
             Show = () => Game1.activeClickableMenu = new BinMenu(farm)
         };

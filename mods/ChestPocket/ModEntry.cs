@@ -103,7 +103,10 @@ public class ModEntry : Mod
     *********/
     private void DrawChestButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area)
     {
-        Ui.Box(b, area);
+        if (Game1.activeClickableMenu is BinMenu)
+            Ui.Card(b, area, Theme.Raised);   // matches our own screen
+        else
+            Ui.GameBox(b, area);
         this.icon ??= ItemRegistry.Create("(BC)130");   // the game's chest
         int inner = area.Width - 16;
         Ui.Item(b, this.icon, area.X + 8, area.Y + 8, inner);

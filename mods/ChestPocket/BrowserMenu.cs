@@ -24,13 +24,13 @@ internal class BrowserMenu : IClickableMenu
 {
     private enum Page { List, Edit, Type }
 
-    private const int Margin = 8, Pad = 20, TopBar = 72, MinRowHeight = 112, GroupHeight = 68, ArrowWidth = 72;
+    private const int Margin = 8, Pad = 24, TopBar = 56, MinRowHeight = 100, GroupHeight = 54, Gutter = 44, Gap = 8;
 
     private readonly BrowserState state;
     private readonly Action<ChestEntry> open;
     private readonly Func<bool> fingerDown;
     private readonly TouchScroll touch = new();
-    private readonly List<(Rectangle Area, string Label, bool Selected, Action Tap)> buttons = new();
+    private readonly List<(Rectangle Area, Action<SpriteBatch>? Draw, Action Tap)> buttons = new();
 
     private List<ChestEntry> all = new();
     private List<ChestEntry> shown = new();
@@ -39,7 +39,7 @@ internal class BrowserMenu : IClickableMenu
     private ChestEntry? editing;
     private readonly Dictionary<ChestEntry, Search.Result> results = new();
     private bool closeMatches;
-    private Rectangle panel, sidebar, list;
+    private Rectangle panel, sidebar, list, search, card;
 
     private bool sawFingerDown;
     private int ticksSincePress;
@@ -110,16 +110,16 @@ internal class BrowserMenu : IClickableMenu
         this.Layout();
     }
 
-    /// <summary>The heading above the groups; while searching, how much was found.</summary>
-    private string Heading()
+    /// <summary>The line under the title: how much there is, or how much a search found.</summary>
+    private string Summary()
     {
         if (this.state.Search.Length == 0)
-            return $"Storage ({this.shown.Count})";
+            return $"{this.shown.Count} shown";
 
         int total = this.results.Values.Sum(p => p.Count);
         if (this.closeMatches)
-            return $"Close ({this.shown.Count})";
-        return total > 0 ? $"{total} in {this.shown.Count}" : $"Found ({this.shown.Count})";
+            return $"{this.shown.Count} close matches";
+        return total > 0 ? $"{total} found in {this.shown.Count}" : $"{this.shown.Count} found";
     }
 
     private void Layout()
@@ -129,71 +129,123 @@ internal class BrowserMenu : IClickableMenu
         this.height = UiView.Rect.Height;
         this.panel = new Rectangle(Margin, Margin, this.width - Margin * 2, this.height - Margin * 2);
         int left = this.panel.X + Pad, right = this.panel.Right - Pad, top = this.panel.Y + Pad;
-        int body = top + TopBar, bodyHeight = this.panel.Bottom - Pad - body;
+        int body = top + TopBar + 12, bodyHeight = this.panel.Bottom - Pad - body;
 
-        int sideWidth = Math.Clamp(this.panel.Width / 5, 160, 280);
+        int sideWidth = Math.Clamp(this.panel.Width / 5, 170, 250);
         this.sidebar = new Rectangle(left, body, sideWidth, bodyHeight);
-        this.list = new Rectangle(this.sidebar.Right + 12, body, right - this.sidebar.Right - 12 - ArrowWidth - 8, bodyHeight);
+        int mainX = this.sidebar.Right + Pad * 2;
+        this.list = new Rectangle(mainX, body, right - mainX - Gutter - Gap, bodyHeight);
 
         this.state.FirstRow = TouchScroll.Clamp(this.state.FirstRow, this.shown.Count, this.VisibleRows);
         this.state.FirstGroup = TouchScroll.Clamp(this.state.FirstGroup, this.GroupCount, this.VisibleGroups);
 
         if (this.page == Page.List)
-        {
-            this.Add(new Rectangle(right - 64, top, 64, 64), "X", () => this.exitThisMenu());
-            this.Add(new Rectangle(right - 64 - 188, top, 180, 64), this.state.ShowHidden ? "Hidden: On" : "Hidden: Off",
-                () => { this.state.ShowHidden = !this.state.ShowHidden; this.Filter(); }, this.state.ShowHidden);
-
-            bool searching = this.state.Search.Length > 0;
-            int searchRight = right - 64 - 188 - 8;
-            if (searching)
-            {
-                this.Add(new Rectangle(searchRight - 120, top, 112, 64), "Clear", () => { this.state.Search = ""; this.state.FirstRow = 0; this.Filter(); });
-                searchRight -= 120;
-            }
-            this.Add(new Rectangle(this.list.X, top, searchRight - this.list.X - 8, 64), searching ? $"Search: {this.state.Search}" : "Search items or names",
-                () => this.Ask("Search", this.state.Search, text => { this.state.Search = text; this.state.FirstRow = 0; }), searching);
-
-            int arrowX = right - ArrowWidth;
-            this.Add(new Rectangle(arrowX, body, ArrowWidth, 96), "Up", () => this.ScrollList(-this.VisibleRows));
-            this.Add(new Rectangle(arrowX, body + bodyHeight - 96, ArrowWidth, 96), "Down", () => this.ScrollList(this.VisibleRows));
-        }
-        else if (this.page == Page.Edit && this.editing is ChestEntry chest)
-        {
-            int w = Math.Min(640, this.panel.Width - Pad * 2), x = this.panel.Center.X - w / 2, y = top + 84, half = (w - 8) / 2;
-            int h = Math.Clamp((this.panel.Bottom - Pad - y) / 4, 56, 88);
-            this.Add(new Rectangle(x, y, w, h - 8), $"Name: {chest.Name}", () => this.Ask("Name", chest.Name, text => chest.Name = text));
-            this.Add(new Rectangle(x, y + h, w, h - 8), $"Group: {chest.Group}", () => this.Ask("Group (empty = location)", chest.Group, text => chest.Group = text));
-            this.Add(new Rectangle(x, y + h * 2, half, h - 8), chest.Favorite ? "Favorite: Yes" : "Favorite: No", () => chest.Favorite = !chest.Favorite, chest.Favorite);
-            this.Add(new Rectangle(x + half + 8, y + h * 2, half, h - 8), chest.Hidden ? "Hidden: Yes" : "Hidden: No", () => chest.Hidden = !chest.Hidden, chest.Hidden);
-            this.Add(new Rectangle(x, y + h * 3, half, h - 8), "Reset", () => chest.Reset());
-            this.Add(new Rectangle(x + half + 8, y + h * 3, half, h - 8), "Done", () => { this.page = Page.List; this.editing = null; this.Refresh(); });
-        }
+            this.LayoutList(mainX, right, top, body, bodyHeight);
+        else if (this.page == Page.Edit && this.editing != null)
+            this.LayoutEdit(this.editing);
         else if (this.page == Page.Type)
+            this.LayoutType();
+    }
+
+    private void LayoutList(int mainX, int right, int top, int body, int bodyHeight)
+    {
+        var close = new Rectangle(right - TopBar, top, TopBar, TopBar);
+        this.Add(close, b => Ui.IconButton(b, close, Icon.Close, Theme.Muted), () => this.exitThisMenu());
+
+        var hidden = new Rectangle(close.X - Gap - 200, top, 200, TopBar);
+        this.Add(hidden, b =>
         {
-            const string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'";
-            int columns = 10, cell = Math.Min(80, (this.panel.Width - Pad * 2) / columns), y = top + 84;
-            int cellHeight = Math.Min(72, (this.panel.Bottom - Pad - y) / 5);
-            int x = this.panel.Center.X - cell * columns / 2;
-            for (int i = 0; i < letters.Length; i++)
-            {
-                char c = letters[i];
-                this.Add(new Rectangle(x + i % columns * cell, y + i / columns * cellHeight, cell - 4, cellHeight - 4), c.ToString(), () => this.Type(c));
-            }
-            int row = y + 4 * cellHeight, quarter = cell * columns / 4;
-            this.Add(new Rectangle(x, row, quarter - 4, cellHeight - 4), "Space", () => this.Type(' '));
-            this.Add(new Rectangle(x + quarter, row, quarter - 4, cellHeight - 4), "Erase", () => { if (this.typed.Length > 0) this.typed = this.typed[..^1]; });
-            this.Add(new Rectangle(x + quarter * 2, row, quarter - 4, cellHeight - 4), "Cancel", () => this.page = this.editing != null ? Page.Edit : Page.List);
-            this.Add(new Rectangle(x + quarter * 3, row, quarter - 4, cellHeight - 4), "OK", () => this.Finish(this.typed));
+            Ui.Card(b, hidden, Theme.Surface);
+            Ui.Text(b, new Rectangle(hidden.X + 14, hidden.Y, hidden.Width - 90, hidden.Height), "Hidden", this.state.ShowHidden ? Theme.Text : Theme.Muted, bold: true);
+            Ui.Check(b, hidden.Right - 52, hidden.Center.Y - 18, this.state.ShowHidden);
+        }, () => { this.state.ShowHidden = !this.state.ShowHidden; this.Filter(); });
+
+        this.search = new Rectangle(mainX, top, hidden.X - Gap - mainX, TopBar);
+        if (this.state.Search.Length > 0)   // added first, so it wins over the box around it
+        {
+            var clear = new Rectangle(this.search.Right - TopBar, top, TopBar, TopBar);
+            this.Add(clear, null, () => { this.state.Search = ""; this.state.FirstRow = 0; this.Filter(); });
+        }
+        this.Add(this.search, null, () => this.Ask("Search", this.state.Search, text => { this.state.Search = text; this.state.FirstRow = 0; }));
+
+        if (this.shown.Count > this.VisibleRows)
+        {
+            var up = new Rectangle(right - Gutter, body, Gutter, 72);
+            var down = new Rectangle(right - Gutter, body + bodyHeight - 72, Gutter, 72);
+            this.Add(up, b => Ui.IconButton(b, up, Icon.Up, Theme.Muted), () => this.ScrollList(-this.VisibleRows));
+            this.Add(down, b => Ui.IconButton(b, down, Icon.Down, Theme.Muted), () => this.ScrollList(this.VisibleRows));
         }
     }
 
-    private void Add(Rectangle area, string label, Action tap, bool selected = false) => this.buttons.Add((area, label, selected, tap));
+    private void LayoutEdit(ChestEntry chest)
+    {
+        int w = Math.Min(760, this.panel.Width - Pad * 2), h = Math.Min(420, this.panel.Height - Pad * 2);
+        this.card = new Rectangle(this.panel.Center.X - w / 2, this.panel.Center.Y - h / 2, w, h);
+        int x = this.card.X + 24, inner = w - 48, half = (inner - 16) / 2;
 
-    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.state.FirstRow) * this.RowHeight, this.list.Width, this.RowHeight - 8);
-    private static Rectangle StarArea(Rectangle row) => new(row.Right - 168, row.Y, 72, row.Height);
-    private static Rectangle EditArea(Rectangle row) => new(row.Right - 92, row.Y + (row.Height - 64) / 2, 80, 64);
-    private Rectangle GroupArea(int index) => new(this.sidebar.X, this.sidebar.Y + (index - this.state.FirstGroup) * GroupHeight, this.sidebar.Width, GroupHeight - 8);
+        void Done() { this.page = Page.List; this.editing = null; this.Refresh(); }
+        var close = new Rectangle(this.card.Right - 24 - 56, this.card.Y + 24, 56, 56);
+        this.Add(close, b => Ui.IconButton(b, close, Icon.Close, Theme.Muted), Done);
+
+        // spread the three rows over whatever height there is
+        int fieldsTop = this.card.Y + 24 + 72 + 12, footer = this.card.Bottom - 24 - 56;
+        int row = Math.Min(64, (footer - fieldsTop - 30 - 32) / 2);
+
+        void Field(Rectangle area, string label, string value, Action tap) => this.Add(area, b =>
+        {
+            Ui.Text(b, new Rectangle(area.X, area.Y - 30, area.Width, 28), label, Theme.Muted, bold: true, scale: 0.85f);
+            Ui.Card(b, area, Theme.Surface);
+            Ui.Text(b, new Rectangle(area.X + 14, area.Y, area.Width - 62, area.Height), value, Theme.Text, bold: true);
+            Ui.Draw(b, Icon.Pencil, new Rectangle(area.Right - 38, area.Center.Y - 12, 24, 24), Theme.Muted);
+        }, tap);
+        int fieldY = fieldsTop + 30;
+        Field(new Rectangle(x, fieldY, half, row), "Name", chest.Name, () => this.Ask("Name", chest.Name, text => chest.Name = text));
+        Field(new Rectangle(x + half + 16, fieldY, half, row), "Group", chest.Group, () => this.Ask("Group (empty = location)", chest.Group, text => chest.Group = text));
+
+        void Toggle(Rectangle area, string label, bool on, Action tap) => this.Add(area, b =>
+        {
+            Ui.Card(b, area, Theme.Raised);
+            Ui.Text(b, new Rectangle(area.X + 14, area.Y, area.Width - 90, area.Height), label, Theme.Text, bold: true);
+            Ui.Check(b, area.Right - 52, area.Center.Y - 18, on);
+        }, tap);
+        int toggleY = fieldY + row + 16;
+        Toggle(new Rectangle(x, toggleY, half, row), "Favorite", chest.Favorite, () => chest.Favorite = !chest.Favorite);
+        Toggle(new Rectangle(x + half + 16, toggleY, half, row), "Hide from list", chest.Hidden, () => chest.Hidden = !chest.Hidden);
+
+        var reset = new Rectangle(x, footer, 180, 56);
+        this.Add(reset, b => Ui.Button(b, reset, "Reset", text: Theme.Danger), () => chest.Reset());
+        var done = new Rectangle(this.card.Right - 24 - 180, footer, 180, 56);
+        this.Add(done, b => Ui.Button(b, done, "Done", primary: true), Done);
+    }
+
+    private void LayoutType()
+    {
+        const string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-'";
+        const int columns = 10;
+        int cell = Math.Min(80, (this.panel.Width - Pad * 2) / columns), y = this.panel.Y + Pad + 84;
+        int cellHeight = Math.Min(72, (this.panel.Bottom - Pad - y) / 5);
+        int x = this.panel.Center.X - cell * columns / 2;
+        this.card = new Rectangle(x, this.panel.Y + Pad, cell * columns - 6, 64);
+
+        void Key(Rectangle area, string label, Action tap, bool primary = false) => this.Add(area, b => Ui.Button(b, area, label, primary), tap);
+        for (int i = 0; i < letters.Length; i++)
+        {
+            char c = letters[i];
+            Key(new Rectangle(x + i % columns * cell, y + i / columns * cellHeight, cell - 6, cellHeight - 6), c.ToString(), () => this.Type(c));
+        }
+        int row = y + 4 * cellHeight, quarter = cell * columns / 4;
+        Key(new Rectangle(x, row, quarter - 6, cellHeight - 6), "Space", () => this.Type(' '));
+        Key(new Rectangle(x + quarter, row, quarter - 6, cellHeight - 6), "Erase", () => { if (this.typed.Length > 0) this.typed = this.typed[..^1]; });
+        Key(new Rectangle(x + quarter * 2, row, quarter - 6, cellHeight - 6), "Cancel", () => this.page = this.editing != null ? Page.Edit : Page.List);
+        Key(new Rectangle(x + quarter * 3, row, quarter - 6, cellHeight - 6), "OK", () => this.Finish(this.typed), primary: true);
+    }
+
+    private void Add(Rectangle area, Action<SpriteBatch>? draw, Action tap) => this.buttons.Add((area, draw, tap));
+
+    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.state.FirstRow) * this.RowHeight, this.list.Width, this.RowHeight - Gap);
+    private static Rectangle EditArea(Rectangle row) => new(row.Right - 68, row.Y + (row.Height - 64) / 2, 60, 64);
+    private static Rectangle StarArea(Rectangle row) => new(row.Right - 132, row.Y + (row.Height - 64) / 2, 60, 64);
+    private Rectangle GroupArea(int index) => new(this.sidebar.X, this.sidebar.Y + (index - this.state.FirstGroup) * GroupHeight, this.sidebar.Width, GroupHeight - 4);
 
     private void ScrollList(int rows) => this.state.FirstRow = TouchScroll.Clamp(this.state.FirstRow + rows, this.shown.Count, this.VisibleRows);
 
@@ -390,30 +442,47 @@ internal class BrowserMenu : IClickableMenu
     {
         Ui.Fill(b, new Rectangle(0, 0, this.width, this.height), Color.Black * 0.5f);
         Ui.Panel(b, this.panel);
-        int top = this.panel.Y + Pad;
 
         if (this.page == Page.List)
         {
-            Ui.Text(b, new Rectangle(this.sidebar.X + 8, top, this.sidebar.Width - 8, 64), this.Heading());
+            this.DrawHeader(b);
             this.DrawGroups(b);
             this.DrawRows(b);
         }
-        else
+        else if (this.page == Page.Edit && this.editing is ChestEntry chest)
         {
-            string title = this.page == Page.Type ? this.typed + "_" : $"{this.editing?.Name}  -  {this.editing?.Place}";
-            Ui.Text(b, new Rectangle(this.panel.X + Pad, top, this.panel.Width - Pad * 2, 64), title, center: true);
+            Ui.Card(b, this.card, Theme.Surface);
+            var tile = new Rectangle(this.card.X + 24, this.card.Y + 24, 72, 72);
+            DrawTile(b, chest, tile, 1f);
+            int textX = tile.Right + 16, textWidth = this.card.Right - 96 - textX;
+            Ui.Text(b, new Rectangle(textX, tile.Y + 2, textWidth, 38), chest.Name, Theme.Text, bold: true, scale: 1.15f);
+            Ui.Text(b, new Rectangle(textX, tile.Y + 40, textWidth, 30), $"{chest.Place}  -  {Count(chest, chest.Items.Count)}", Theme.Muted, bold: true, scale: 0.85f);
+        }
+        else if (this.page == Page.Type)
+        {
+            Ui.Card(b, this.card, Theme.Surface, Theme.Accent);
+            Ui.Text(b, new Rectangle(this.card.X + 16, this.card.Y, this.card.Width - 32, this.card.Height), this.typed + "_", Theme.Text, bold: true);
         }
 
         foreach (var button in this.buttons)
-        {
-            if (button.Label is "Up" or "Down")
-            {
-                Ui.Box(b, button.Area);
-                Ui.Arrow(b, button.Area, button.Label == "Up");
-            }
-            else
-                Ui.Button(b, button.Area, button.Label, button.Selected);
-        }
+            button.Draw?.Invoke(b);
+    }
+
+    private void DrawHeader(SpriteBatch b)
+    {
+        int x = this.sidebar.X + 6, y = this.panel.Y + Pad;
+        Ui.Text(b, new Rectangle(x, y - 2, this.sidebar.Width, 34), "Storage", Theme.Text, bold: true, scale: 1.15f);
+        Ui.Text(b, new Rectangle(x, y + 32, this.sidebar.Width, 26), this.Summary(), Theme.Muted, scale: 0.82f);
+        Ui.Fill(b, new Rectangle(this.sidebar.Right + Pad / 2 + 4, this.panel.Y + Pad, 3, this.panel.Height - Pad * 2), Theme.Border * 0.7f);
+
+        // the search box
+        bool searching = this.state.Search.Length > 0;
+        Ui.Card(b, this.search, Theme.Surface, searching ? Theme.Accent : Theme.Border);
+        Ui.Draw(b, Icon.Search, new Rectangle(this.search.X + 16, this.search.Center.Y - 12, 24, 24), Theme.Muted);
+        Ui.Text(b, new Rectangle(this.search.X + 52, this.search.Y, this.search.Width - 52 - TopBar, this.search.Height),
+            searching ? this.state.Search : "Search items, kinds or names", searching ? Theme.Text : Theme.Faint, bold: searching);
+        if (searching)
+            Ui.Draw(b, Icon.Clear, new Rectangle(this.search.Right - 42, this.search.Center.Y - 14, 28, 28), Theme.Muted);
     }
 
     private void DrawGroups(SpriteBatch b)
@@ -424,8 +493,32 @@ internal class BrowserMenu : IClickableMenu
             bool selected = this.state.Search.Length == 0 && (i == 0
                 ? !this.state.FavoritesOnly && this.state.Group == null
                 : i == 1 ? this.state.FavoritesOnly : this.state.Group == this.groups[i - 2]);
-            Ui.Button(b, this.GroupArea(i), label, selected);
+            Rectangle area = this.GroupArea(i);
+            if (selected)
+            {
+                Ui.Card(b, area, Theme.Selected, Theme.Accent);
+            }
+
+            int count = this.all.Count(p => (this.state.ShowHidden || !p.Hidden) && (i == 0 || (i == 1 ? p.Favorite : p.Group == label)));
+            Ui.Text(b, new Rectangle(area.X + 16, area.Y, area.Width - 70, area.Height), label, selected ? Theme.Text : Theme.Muted, bold: true, scale: 0.92f);
+            Ui.Text(b, new Rectangle(area.Right - 54, area.Y, 42, area.Height), count.ToString(), Theme.Faint, right: true, scale: 0.82f);
         }
+    }
+
+    private static string Count(ChestEntry chest, int count)
+    {
+        int capacity = chest.Capacity();
+        return capacity > 0 ? $"{count}/{capacity}" : count == 1 ? "1 item" : $"{count} items";
+    }
+
+    /// <summary>The storage's picture on a rounded tile; a painted chest tints the tile and its edge.</summary>
+    private static void DrawTile(SpriteBatch b, ChestEntry chest, Rectangle tile, float opacity)
+    {
+        if (chest.Tint() is Color paint)
+            Ui.Card(b, tile, Theme.Mix(Theme.Raised, paint, 0.35f), Theme.Mix(paint, Theme.Text, 0.15f));
+        else
+            Ui.Card(b, tile, Theme.Raised);
+        chest.DrawIcon(b, new Rectangle(tile.Center.X - 30, tile.Center.Y - 30, 60, 60), opacity);
     }
 
     private void DrawRows(SpriteBatch b)
@@ -433,7 +526,7 @@ internal class BrowserMenu : IClickableMenu
         if (this.shown.Count == 0)
         {
             Ui.Text(b, new Rectangle(this.list.X, this.list.Y, this.list.Width, this.RowHeight),
-                this.state.Search.Length > 0 ? "Nothing found" : "Nothing stored here yet", center: true);
+                this.state.Search.Length > 0 ? "Nothing found" : "Nothing stored here yet", Theme.Muted, bold: true, center: true);
             return;
         }
 
@@ -441,38 +534,55 @@ internal class BrowserMenu : IClickableMenu
         {
             ChestEntry chest = this.shown[i];
             Rectangle row = this.RowArea(i);
-            float opacity = chest.Hidden ? 0.5f : 1f;
-            Ui.Box(b, row);
+            float opacity = chest.Hidden ? 0.45f : 1f;
 
-            // a painted chest colours its whole row
+            // a painted chest colours its row and the row's edge together
             if (chest.Tint() is Color paint)
-                Ui.Fill(b, new Rectangle(row.X + 8, row.Y + 8, row.Width - 16, row.Height - 16), paint * (0.4f * opacity));
-            chest.DrawIcon(b, new Rectangle(row.X + 14, row.Y + (row.Height - 64) / 2, 64, 64), opacity);
+                Ui.Card(b, row, Theme.Mix(Theme.Surface, paint, 0.22f), Theme.Mix(paint, Theme.Text, 0.15f));
+            else
+                Ui.Card(b, row, Theme.Surface);
 
-            int textX = row.X + 88, textWidth = StarArea(row).X - textX - 8;
+            var tile = new Rectangle(row.X + 12, row.Center.Y - 36, 72, 72);
+            DrawTile(b, chest, tile, opacity);
+
             var items = chest.Items;
-            int capacity = chest.Capacity();
-            Ui.Text(b, new Rectangle(textX, row.Y + 8, textWidth, 36), chest.Name, opacity: opacity);
             Search.Result? result = this.state.Search.Length > 0 ? this.results.GetValueOrDefault(chest) : null;
-            string detail = result is { Count: > 0 } ? $"{result.Count} found" : capacity > 0 ? $"{items.Count}/{capacity}" : $"{items.Count}";
-            Ui.Text(b, new Rectangle(textX + textWidth / 2, row.Y + 8, textWidth / 2, 36), $"{chest.Place}  {detail}", scale: 0.75f, opacity: 0.7f);
+            int textX = tile.Right + 14, end = StarArea(row).X - Gap;
+            int textWidth = Math.Clamp((end - textX) * 2 / 5, 180, 290);
+            string detail = result is { Count: > 0 } ? $"{result.Count} found" : Count(chest, items.Count);
+            Ui.Text(b, new Rectangle(textX, row.Center.Y - 36, textWidth, 38), chest.Name, Theme.Text, bold: true, opacity: opacity);
+            int detailWidth = Math.Min(Ui.TextWidth(detail, 0.82f), textWidth);
+            Ui.Text(b, new Rectangle(textX, row.Center.Y + 4, textWidth - detailWidth - 14, 30), chest.Place, Theme.Muted, bold: true, scale: 0.82f, opacity: opacity);
+            int placeWidth = Math.Min(Ui.TextWidth(chest.Place, 0.82f), textWidth - detailWidth - 14);
+            Ui.Text(b, new Rectangle(textX + placeWidth + 14, row.Center.Y + 4, detailWidth + 1, 30), detail,
+                result is { Count: > 0 } ? Theme.Accent : Theme.Faint, bold: true, scale: 0.82f, opacity: opacity);
 
             // contents preview; search hits come first
             var preview = items.Select((item, index) => (Item: item, Hit: result?.Items.Contains(index) == true))
                 .OrderByDescending(p => p.Hit)
                 .ToList();
-            int slots = Math.Max(0, textWidth / 60);
+            int previewX = textX + textWidth + 12;
+            const int slot = 58;
+            int slots = Math.Max(0, (end - previewX) / slot);
+            bool more = preview.Count > slots;
+            if (more)
+                slots = Math.Max(0, (end - previewX - 52) / slot);
             for (int s = 0; s < Math.Min(slots, preview.Count); s++)
             {
+                var area = new Rectangle(previewX + s * slot, row.Center.Y - 27, 54, 54);
                 if (preview[s].Hit)
-                    Ui.Fill(b, new Rectangle(textX + s * 60, row.Y + 46, 58, 58), Ui.Selected * 0.8f);
-                Ui.Item(b, preview[s].Item, textX + s * 60 + 3, row.Y + 49, 52, opacity);
+                    Ui.Card(b, area, Theme.Selected, Theme.Accent);
+                else
+                    Ui.Round(b, area, Theme.Text * 0.07f);
+                Ui.Item(b, preview[s].Item, area.X + 3, area.Y + 3, 48, opacity);
             }
+            if (more)
+                Ui.Text(b, new Rectangle(previewX + slots * slot, row.Y, 52, row.Height), $"+{preview.Count - slots}", Theme.Faint, bold: true, scale: 0.82f);
             if (items.Count == 0)
-                Ui.Text(b, new Rectangle(textX, row.Y + 52, textWidth, 48), "Empty", opacity: 0.6f);
+                Ui.Text(b, new Rectangle(previewX, row.Y, Math.Max(0, end - previewX), row.Height), "Empty", Theme.Faint, scale: 0.85f);
 
-            Ui.Star(b, StarArea(row), chest.Favorite);
-            Ui.Button(b, EditArea(row), "Edit");
+            Ui.IconButton(b, StarArea(row), chest.Favorite ? Icon.Star : Icon.StarOutline, chest.Favorite ? Theme.Accent : Theme.Faint, 36);
+            Ui.IconButton(b, EditArea(row), Icon.Pencil, Theme.Muted);
         }
     }
 }

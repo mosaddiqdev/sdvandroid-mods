@@ -1,4 +1,4 @@
-# Farm Diary 1.1.0
+# Farm Diary 1.2.0
 
 Takes a picture of your whole farm so you can see how it changes. Only the farm: not the house, town or anywhere else.
 
@@ -10,7 +10,7 @@ A day on which you never step onto the farm has no photo.
 ## Where
 In the game's screenshot folder (on phones usually `Pictures/StardewValley`; the SMAPI log shows the full path):
 
-    FarmDiary/<farm name>_<save number>/Y01-1-Spring-05.png
+    <farm name>_<save number>/Y01-1-Spring-05.png
 
 Names sort by date: year, season number, season, day.
 

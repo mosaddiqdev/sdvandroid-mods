@@ -80,9 +80,10 @@ public class ModEntry : Mod
     private void TakeIfDue(int today)
     {
         string save = Game1.uniqueIDForThisGame.ToString();
-        string folder = Path.Combine("FarmDiary", $"{Diary.SafeName(Game1.player.farmName.Value)}_{save}");
+        string folder = $"{Diary.SafeName(Game1.player.farmName.Value)}_{save}";
         string fullFolder = Path.Combine(Game1.game1.GetScreenshotFolder(true), folder);
         Directory.CreateDirectory(fullFolder);
+        this.MoveOldPhotos(folder);
 
         // photos on disk and our own note both count, so leaving without sleeping never causes a repeat
         var taken = Directory.EnumerateFiles(fullFolder, "*.png")
@@ -113,6 +114,34 @@ public class ModEntry : Mod
         {
             Game1.playSound("cameraNoise");
             Game1.addHUDMessage(new HUDMessage($"Farm photo saved: {name}", 2));
+        }
+    }
+
+    /// <summary>Version 1.1 put farm folders inside an extra "FarmDiary" folder; move those photos up.</summary>
+    private void MoveOldPhotos(string folder)
+    {
+        string root = Game1.game1.GetScreenshotFolder(true);
+        string oldRoot = Path.Combine(root, "FarmDiary"), oldFolder = Path.Combine(oldRoot, folder);
+        if (!Directory.Exists(oldFolder))
+            return;
+
+        try
+        {
+            foreach (string path in Directory.GetFiles(oldFolder, "*.png"))
+            {
+                string target = Path.Combine(root, folder, Path.GetFileName(path));
+                if (!File.Exists(target))
+                    File.Move(path, target);
+            }
+            foreach (string empty in new[] { oldFolder, oldRoot })
+            {
+                if (Directory.Exists(empty) && !Directory.EnumerateFileSystemEntries(empty).Any())
+                    Directory.Delete(empty);
+            }
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log($"Couldn't move old photos out of {oldFolder}: {ex.Message}", LogLevel.Warn);
         }
     }
 
