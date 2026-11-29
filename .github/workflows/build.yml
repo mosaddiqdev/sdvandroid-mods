@@ -63,6 +63,12 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
+          path: dist/EasyTouch.zip
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
           path: dist/FarmDiary.zip
           archive: false
           if-no-files-found: error

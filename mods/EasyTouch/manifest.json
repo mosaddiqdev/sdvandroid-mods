@@ -1,0 +1,12 @@
+{
+  "Name": "Easy Touch",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Tap an item to see its details, split stacks, drop items, double tap to move, and +/- buttons for buying, selling and crafting.",
+  "UniqueID": "You.EasyTouch",
+  "EntryDll": "EasyTouch.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

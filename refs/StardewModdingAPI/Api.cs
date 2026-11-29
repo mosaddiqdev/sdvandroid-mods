@@ -30,6 +30,7 @@ namespace StardewModdingAPI
     public interface IModRegistry : IModLinked
     {
         TInterface? GetApi<TInterface>(string uniqueID) where TInterface : class;
+        bool IsLoaded(string uniqueID);
     }
 
     public interface IInputHelper : IModLinked
