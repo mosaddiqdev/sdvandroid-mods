@@ -76,6 +76,7 @@ namespace StardewModdingAPI
         bool IsDown(SButton button);
         bool IsSuppressed(SButton button);
         void Suppress(SButton button);
+        ICursorPosition GetCursorPosition();
     }
 
     public interface ICursorPosition { Vector2 ScreenPixels { get; } }

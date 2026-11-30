@@ -1,4 +1,4 @@
-# Chest Pocket 1.7.0
+# Chest Pocket 1.8.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -14,6 +14,12 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - Search finds items by name or kind ("fish", "seed"), and storage by name, place or group. Words can be in any order,
   small typos are forgiven, and it shows how many you have in each place.
 - Names, groups and hidden settings from Chests Anywhere are reused.
+
+## Screen icons
+- **Orange Junimo** (on by default): tap it for quick deposit.
+- **Chest** (off by default): tap it for the chest list.
+- **To move an icon, hold it or drag it**, then lift your finger. The place is saved.
+- Both can be turned on or off in Generic Mod Config Menu.
 
 ## Quick deposit
 Press **Q** (change it in Generic Mod Config Menu; on a phone, add the key with Custom Keys). Bag items move into
@@ -45,7 +51,7 @@ furniture, auto-grabbers, Junimo huts, sprinkler attachments that hold items, an
 Shipping bin screen: your bag on the left, the bin on the right (newest first). Tap a bag item to ship the whole stack;
 tap a bin item to take it back. The top shows roughly what you'll earn tonight.
 
-The screen icon and the P key are off during cutscenes, festivals and night events.
+The screen icons, the P key and the Q key are off during cutscenes, festivals and night events.
 
 In single player, time stays still while the list or a storage screen is open. In co-op it keeps running, the same as
 with any chest. If something moves the clock anyway, the SMAPI log gets a warning starting "The clock moved while".
