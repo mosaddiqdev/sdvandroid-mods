@@ -11,4 +11,8 @@
     <Reference Include="StardewValley" HintPath="$(GameDllPath)\StardewValley.dll" Private="false" />
     <Reference Include="StardewValley.GameData" HintPath="$(GameDllPath)\StardewValley.GameData.dll" Private="false" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- only to compile against: SMAPI already has Harmony on the phone -->
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
 </Project>

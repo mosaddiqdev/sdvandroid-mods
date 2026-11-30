@@ -1,0 +1,9 @@
+{
+  "Name": "Scythe Harvest",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Every scythe harvests all ripe crops in its swing, like wheat.",
+  "UniqueID": "You.ScytheHarvest",
+  "EntryDll": "ScytheHarvest.dll",
+  "MinimumApiVersion": "4.1.0"
+}
