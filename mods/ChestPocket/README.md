@@ -1,4 +1,4 @@
-# Chest Pocket 1.6.1
+# Chest Pocket 1.7.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -14,6 +14,22 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - Search finds items by name or kind ("fish", "seed"), and storage by name, place or group. Words can be in any order,
   small typos are forgiven, and it shows how many you have in each place.
 - Names, groups and hidden settings from Chests Anywhere are reused.
+
+## Quick deposit
+Press **Q** (change it in Generic Mod Config Menu; on a phone, add the key with Custom Keys). Bag items move into
+chests which **already hold the same item**. You can also press it on the bag screen.
+
+When several chests hold it, they're filled in this order: same quality first, then favorites, then your order number,
+then the chest with the most of that item, then this place and the nearest. A full chest passes the rest to the next
+one; what fits nowhere stays in the bag.
+
+- Never moved: tools and weapons, the item in your hand, quest and special items, and anything no chest holds.
+- Never used: the shipping bin, mini shipping bins, dressers, auto-grabbers, Junimo huts, hoppers, hidden chests, and
+  (co-op) chests another player has open. Chests, fridges, big chests and Junimo chests are used.
+- **Quick deposit into chests**: This place (default) or Everywhere.
+- **Deposit any quality together**: on by default.
+- **Never deposit the first row**: off by default.
+- To keep one chest out of it, hide that chest in the edit screen. The SMAPI log lists where each item went.
 
 ## Edit screen
 Name, group, order (lower numbers are listed first, after favorites), favorite, hidden and reset.

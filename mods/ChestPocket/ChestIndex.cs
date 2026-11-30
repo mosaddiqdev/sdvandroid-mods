@@ -42,6 +42,7 @@ internal class ChestEntry
     public Func<int> Capacity { get; init; } = () => 0;   // 0 = no limit
     public Action? AfterClose { get; init; }
     public bool IsChest { get; init; }
+    public Chest? Storage { get; init; }   // set only for chests quick deposit may fill
     public bool CanAutomateStore { get; init; }   // only true when Automate is installed
     public bool CanAutomateTake { get; init; }
 
@@ -219,6 +220,9 @@ internal static class ChestIndex
         return new ChestEntry(chest, chest.modData, location, place, name)
         {
             IsChest = true,
+            // not mini shipping bins (that would sell the items), hoppers or sprinkler attachments
+            Storage = chest.SpecialChestType is Chest.SpecialChestTypes.None or Chest.SpecialChestTypes.JunimoChest
+                or Chest.SpecialChestTypes.BigChest ? chest : null,
             // Automate adds these tags to the chests it can use
             CanAutomateStore = chest.HasContextTag("automate_storage") && !chest.HasContextTag("automate_storage_take"),
             CanAutomateTake = chest.HasContextTag("automate_storage"),

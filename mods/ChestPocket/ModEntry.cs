@@ -18,6 +18,10 @@ public class ModConfig
     public int ButtonX { get; set; } = 36;              // percent of screen width
     public int ButtonY { get; set; } = 2;               // percent of screen height
     public int ConfigVersion { get; set; }
+    public SButton DepositKey { get; set; } = SButton.Q;
+    public string DepositReach { get; set; } = Deposit.ReachHere;
+    public bool DepositAnyQuality { get; set; } = true;
+    public bool DepositKeepToolbar { get; set; }
 }
 
 public class ModEntry : Mod
@@ -188,6 +192,23 @@ public class ModEntry : Mod
             this.OnTap(e);
         else if (e.Button == this.config.OpenKey)
             this.OnOpenKey(e.Button);
+        else if (e.Button == this.config.DepositKey && e.Button != SButton.None)
+            this.OnDepositKey(e.Button);
+    }
+
+    private void OnDepositKey(SButton button)
+    {
+        IClickableMenu? menu = Game1.activeClickableMenu;
+        // from normal play, or from the bag screen (closed first, so it doesn't show old slots)
+        bool bag = menu is GameMenu gameMenu && gameMenu.GetCurrentPage() is InventoryPage page && page.readyToClose();
+        bool playing = menu == null && Context.IsPlayerFree && !Game1.player.UsingTool && !Game1.player.isEating;
+        if ((!bag && !playing) || Scene.Busy)
+            return;
+
+        this.Helper.Input.Suppress(button);
+        if (bag)
+            menu!.exitThisMenu(false);
+        Deposit.Run(this.config, this.Monitor);
     }
 
     private void OnTap(ButtonPressedEventArgs e)
@@ -284,6 +305,13 @@ public class ModEntry : Mod
             reset: () => this.config = new ModConfig { ConfigVersion = CurrentConfigVersion },
             save: () => this.Helper.WriteConfig(this.config));
         menu.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v, () => "Open chest key");
+        menu.AddKeybind(this.ModManifest, () => this.config.DepositKey, v => this.config.DepositKey = v, () => "Quick deposit key");
+        menu.AddTextOption(this.ModManifest, () => this.config.DepositReach, v => this.config.DepositReach = v, () => "Quick deposit into chests",
+            allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });
+        menu.AddBoolOption(this.ModManifest, () => this.config.DepositAnyQuality, v => this.config.DepositAnyQuality = v, () => "Deposit any quality together",
+            () => "Gold parsnips may go to the chest with normal parsnips.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Never deposit the first row",
+            () => "Keeps your toolbar items (first 12 slots).");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Chest icon on game screen");
         menu.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v, () => "Icon left-right (%)", min: 0, max: 100);
         menu.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v, () => "Icon up-down (%)", min: 0, max: 100);
