@@ -7,7 +7,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/ChestPocket` | Chest Pocket | Open chests, fridge, dressers, huts and the shipping bin from anywhere |
 | `mods/FairKiln` | Fair Kiln | The charcoal kiln turns 1 wood into 1 coal (both amounts adjustable) |
 | `mods/EasyTouch` | Easy Touch | Tap for item details, split stacks, double tap to move, +/- amount buttons, 12 slot toolbar |
-| `mods/ScytheHarvest` | Scythe Harvest | One scythe swing harvests all ripe crops it reaches |
+| `mods/ScytheHarvest` | Scythe Harvest | One scythe swing harvests all ripe crops it reaches; pick a crop while holding seeds to replant |
 | `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
 | `mods/FarmDiary` | Farm Diary | A daily or weekly picture of your whole farm |
 

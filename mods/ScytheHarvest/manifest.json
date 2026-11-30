@@ -1,8 +1,8 @@
 {
   "Name": "Scythe Harvest",
   "Author": "You",
-  "Version": "1.0.0",
-  "Description": "Every scythe harvests all ripe crops in its swing, like wheat.",
+  "Version": "1.1.0",
+  "Description": "Every scythe harvests all ripe crops in its swing, like wheat. Pick a crop while holding seeds to replant.",
   "UniqueID": "You.ScytheHarvest",
   "EntryDll": "ScytheHarvest.dll",
   "MinimumApiVersion": "4.1.0"

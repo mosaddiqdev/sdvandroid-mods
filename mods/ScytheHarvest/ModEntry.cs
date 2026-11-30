@@ -10,6 +10,7 @@ namespace ScytheHarvest;
 
 /// <summary>
 /// The game can already harvest any crop with a scythe, but only lets the Iridium Scythe do it. This lets every scythe.
+/// Also: pick a crop while holding seeds and the held seed is planted in its place.
 /// </summary>
 public class ModEntry : Mod
 {
@@ -25,6 +26,9 @@ public class ModEntry : Mod
                 prefix: new HarmonyMethod(typeof(ModEntry), nameof(BeforeToolAction)));
             harmony.Patch(AccessTools.Method(typeof(HoeDirt), nameof(HoeDirt.performUseAction)),
                 prefix: new HarmonyMethod(typeof(ModEntry), nameof(BeforeUseAction)));
+            harmony.Patch(AccessTools.Method(typeof(HoeDirt), nameof(HoeDirt.performUseAction)),
+                prefix: new HarmonyMethod(typeof(ModEntry), nameof(RememberCrop)),
+                postfix: new HarmonyMethod(typeof(ModEntry), nameof(PlantHeldSeed)));
         }
         catch (Exception ex)
         {
@@ -35,6 +39,36 @@ public class ModEntry : Mod
     /// <summary>A ripe crop which is normally picked by hand.</summary>
     private static bool IsRipeHandCrop(HoeDirt dirt) =>
         dirt.crop != null && (int)dirt.crop.GetHarvestMethod() == 0 && dirt.readyForHarvest();
+
+    private static void RememberCrop(HoeDirt __instance, out bool __state) =>
+        __state = __instance.crop != null && __instance.readyForHarvest();
+
+    /// <summary>If that tap picked the crop and seeds are in hand, plant one there.</summary>
+    private static void PlantHeldSeed(HoeDirt __instance, Vector2 tileLocation, bool __state)
+    {
+        try
+        {
+            // regrowing crops are still there, and so is anything which couldn't be picked
+            if (!__state || __instance.crop != null)
+                return;
+
+            Farmer who = Game1.player;
+            if (who.ActiveObject is not { Category: StardewValley.Object.SeedsCategory } seed)
+                return;
+
+            // ground soil only: garden pots have their own planting rules
+            if (__instance.Location?.terrainFeatures.TryGetValue(tileLocation, out TerrainFeature? here) != true || here != __instance)
+                return;
+
+            // the game's own checks and planting, so season, location and fertiliser rules apply
+            if (__instance.canPlantThisSeedHere(seed.ItemId, false) && __instance.plant(seed.ItemId, who, false))
+                who.reduceActiveItemByOne();
+        }
+        catch (Exception ex)
+        {
+            log.LogOnce("Couldn't plant the held seed: " + ex, LogLevel.Warn);
+        }
+    }
 
     /// <summary>A swing reaches a tile of soil.</summary>
     private static void BeforeToolAction(HoeDirt __instance, Tool t, Vector2 tileLocation)
