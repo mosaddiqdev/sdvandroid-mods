@@ -26,13 +26,14 @@ internal sealed record Style(Band Gold, Band Grass, Band Water, float Snow)
 internal sealed class Palette
 {
     private readonly Style style;
-    private readonly float strength;
+    private readonly float calm, dim;
     private readonly bool ground, grass, water, snow;
 
-    public Palette(Style style, int strengthPercent, bool ground, bool grass, bool water, bool snow)
+    public Palette(Style style, int lessVividPercent, int lessBrightPercent, bool ground, bool grass, bool water, bool snow)
     {
         this.style = style;
-        this.strength = Math.Clamp(strengthPercent, 0, 100) / 100f;
+        this.calm = Math.Clamp(lessVividPercent, 0, 60) / 100f;
+        this.dim = Math.Clamp(lessBrightPercent, 0, 30) / 100f;
         this.ground = ground;
         this.grass = grass;
         this.water = water;
@@ -75,7 +76,7 @@ internal sealed class Palette
         void Apply(in Band band, bool isGold)
         {
             double away = Math.Abs((hue - band.Center + 540) % 360 - 180);
-            double w = (1 - Smooth(away, band.Half * 0.55, band.Half * 1.15)) * vivid * this.strength;
+            double w = (1 - Smooth(away, band.Half * 0.55, band.Half * 1.15)) * vivid;
             double turn = w, kc = band.Chroma;
             if (isGold)
             {
@@ -102,7 +103,7 @@ internal sealed class Palette
 
         if (winter && this.snow)
         {
-            double white = Smooth(light, 0.80, 0.97) * this.strength;
+            double white = Smooth(light, 0.80, 0.97);
             if (white > 0)
             {
                 changed = true;
@@ -112,6 +113,14 @@ internal sealed class Palette
                 if (pale > 0.5)
                     newHue = 235;
             }
+        }
+
+        // then everything is calmed for long play: strong colours lose the most, bright parts get darker than dark ones
+        if (this.calm > 0 || this.dim > 0)
+        {
+            changed = true;
+            newChroma *= 1 - this.calm * (0.35 + 0.65 * Smooth(newChroma, 0.04, 0.16));
+            newLight *= 1 - this.dim * Smooth(newLight, 0.2, 0.95);
         }
 
         if (!changed)

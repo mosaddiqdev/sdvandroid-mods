@@ -7,7 +7,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/ChestPocket` | Chest Pocket | Open chests, fridge, dressers, huts and the shipping bin from anywhere |
 | `mods/FairKiln` | Fair Kiln | The charcoal kiln turns 1 wood into 1 coal (both amounts adjustable) |
 | `mods/EasyTouch` | Easy Touch | Tap for item details, split stacks, double tap to move, +/- amount buttons, 12 slot toolbar |
-| `mods/SoftValley` | Soft Valley | Gentle outdoor recolour: Soft, Earthy or Fresh |
+| `mods/SoftValley` | Soft Valley | Calmer, less bright recolour: Soft, Earthy or Fresh |
 | `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
 | `mods/FarmDiary` | Farm Diary | A daily or weekly picture of your whole farm |
 

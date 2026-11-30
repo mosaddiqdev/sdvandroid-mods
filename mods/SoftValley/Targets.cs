@@ -2,26 +2,20 @@ using System;
 
 namespace SoftValley;
 
-/// <summary>Which of the game's pictures are outdoor scenery. People, items, menus and indoor art are left alone.</summary>
+/// <summary>Which of the game's pictures are recoloured.</summary>
 internal static class Targets
 {
-    private static readonly string[] Seasons = { "spring_", "summer_", "fall_", "winter_" };
+    // light maps decide how night and lamps look, and the farmer is rebuilt from exact colours, so these stay as they are
+    private static readonly string[] Never = { "fonts/", "loosesprites/lighting/", "characters/farmer/", "smapi/" };
 
-    public static bool Matches(string assetName)
+    // left alone when only the world should change
+    private static readonly string[] NotWorld = { "characters/", "portraits/", "animals/", "loosesprites/", "minigames/", "maps/menutiles" };
+
+    public static bool Matches(string assetName, bool everything)
     {
         string name = assetName.Replace('\\', '/').ToLowerInvariant();
-
-        // the seasonal outdoor tile sheets (farm, town, beach, ...)
-        if (name.StartsWith("maps/", StringComparison.Ordinal))
-        {
-            string file = name.Substring("maps/".Length);
-            return file.IndexOf('/') < 0 && Array.Exists(Seasons, s => file.StartsWith(s, StringComparison.Ordinal));
-        }
-
-        return name.StartsWith("terrainfeatures/tree", StringComparison.Ordinal)
-            || name is "terrainfeatures/grass" or "terrainfeatures/mushroom_tree" or "terrainfeatures/hoedirt"
-                or "terrainfeatures/hoedirtdark" or "terrainfeatures/hoedirtsnow" or "tilesheets/bushes"
-                or "tilesheets/fruittrees";
+        bool Starts(string start) => name.StartsWith(start, StringComparison.Ordinal);
+        return !Array.Exists(Never, Starts) && (everything || !Array.Exists(NotWorld, Starts));
     }
 
     public static bool IsWinter(string assetName) =>

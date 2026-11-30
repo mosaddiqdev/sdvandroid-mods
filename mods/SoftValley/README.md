@@ -1,14 +1,15 @@
-# Soft Valley 1.0.0
+# Soft Valley 1.1.0
 
-A gentle recolour of Stardew Valley's outdoors for Android. It keeps the game's own art and shading and only changes colours:
-less harsh yellow dirt, calmer grass and water, softer snow. People, items, menus and indoor places are not changed.
+A calmer Stardew Valley for long play, for Android. Colours are less vivid and less bright, and the harsh yellow dirt is toned down.
+It keeps the game's own art and shading and only changes colours, while pictures load, so it ships no artwork.
 
-It changes the game's pictures while they load, so it ships no artwork.
+A few seconds after loading your farm it shows how many pictures it recoloured.
 
 ## Settings (Generic Mod Config Menu, or `config.json`)
 
 - **Style**: `Soft` (closest to the game), `Earthy` (browner dirt, olive grass), `Fresh` (cooler green) or `Off`.
-- **Strength**: 10 to 100%.
-- Switches for dirt, grass, water and snow.
+- **Less vivid**: 0 to 60% (default 38).
+- **Less bright**: 0 to 30% (default 13).
+- Switches for dirt, grass, water, snow, and menus/people/items.
 
-Don't use it together with another recolour mod, or the two stack.
+The farmer, night lighting and text are not changed. Don't use it together with another recolour mod, or the two stack.
