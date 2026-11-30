@@ -20,7 +20,7 @@ public class ModEntry : Mod
     private bool chestPocket;
     private InventoryMenu? detailsOn;   // the grid we opened the details panel on
     private (InventoryMenu, int, Item)? whole;   // the chosen item the player asked to take all of
-    private Hud hud = null!;
+    private TwelveSlots toolbar = null!;
 
     private string? held;               // id of the +/- button being held
     private long nextRepeat;
@@ -31,7 +31,7 @@ public class ModEntry : Mod
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.Forget();
-        this.hud = new Hud(helper, this.Monitor, () => this.config);
+        this.toolbar = new TwelveSlots(helper, this.Monitor, this.ModManifest.UniqueID, () => this.config);
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
         helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
     }
@@ -42,7 +42,7 @@ public class ModEntry : Mod
         this.detailsOn = null;
         this.held = null;
         this.whole = null;
-        this.hud.Forget();
+        this.toolbar.Forget();
     }
 
     private static (InventoryMenu, int, Item) KeyOf(Selection chosen) => (chosen.Grid, chosen.Index, chosen.Item);
@@ -356,16 +356,7 @@ public class ModEntry : Mod
         Bool("+/- amount buttons", () => this.config.QuantityButtons, v => this.config.QuantityButtons = v, "For buying, selling and crafting.");
 
         gmcm.AddSectionTitle(this.ModManifest, () => "While playing");
-        Bool("Menu pages button", () => this.config.TabsButton, v => this.config.TabsButton = v, "Opens a menu page directly.");
-        Bool("Zoom buttons", () => this.config.ZoomButtons, v => this.config.ZoomButtons = v);
-        Bool("Screenshot button", () => this.config.ScreenshotButton, v => this.config.ScreenshotButton = v,
-            "Saves a picture of the whole map you are in.");
-        Number("Screenshot size (%)", () => this.config.ScreenshotSize, v => this.config.ScreenshotSize = v, 25, 100, 25);
-        Number("Button size", () => this.config.HudButtonSize, v => this.config.HudButtonSize = v, 48, 96, 4);
-        Number("Buttons left to right", () => this.config.HudX, v => this.config.HudX = v, -1, 100, 1, "-1 puts them beside the menu button.");
-        Number("Buttons top to bottom", () => this.config.HudY, v => this.config.HudY = v, -1, 100, 1, "-1 puts them beside the menu button.");
         Bool("12 slot toolbar", () => this.config.TwelveSlotToolbar, v => this.config.TwelveSlotToolbar = v,
-            "Makes toolbar slots smaller until 12 fit.");
-        Bool("PC style date box", () => this.config.PcDateBox, v => this.config.PcDateBox = v);
+            "Shows 12 slots. Uses the horizontal toolbar, and makes slots smaller if needed.");
     }
 }

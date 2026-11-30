@@ -19,16 +19,8 @@ public class ModConfig
 
     public bool QuantityButtons { get; set; } = true;   // shop and crafting
 
-    // the screen while playing
-    public bool TabsButton { get; set; } = true;        // opens a menu page directly
-    public bool ZoomButtons { get; set; } = true;
-    public bool ScreenshotButton { get; set; } = true;
-    public int ScreenshotSize { get; set; } = 50;       // percent of full size
-    public int HudButtonSize { get; set; } = 64;
-    public int HudX { get; set; } = -1;                 // percent of screen; -1 = beside the game's menu button
-    public int HudY { get; set; } = -1;
+    // the toolbar while playing
     public bool TwelveSlotToolbar { get; set; } = true;
-    public bool PcDateBox { get; set; } = true;
 
     internal bool InfoOn => this.ShowInfo && !(this.ToggledOff && this.ToggleHides is "Both" or "Details");
     internal bool BarOn => !(this.ToggledOff && this.ToggleHides is "Both" or "Split");

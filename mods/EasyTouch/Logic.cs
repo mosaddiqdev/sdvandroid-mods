@@ -63,10 +63,6 @@ internal static class Logic
     /// <summary>The toolbar slot size which lets 12 fit in a length, never bigger than the player's own size.</summary>
     public static int ToolbarSlot(int own, int length) => Math.Max(32, Math.Min(own, length / 12));
 
-    /// <summary>The next zoom level, in the game's range.</summary>
-    public static float Zoom(float now, bool closer, float least) =>
-        (float)Math.Round(Math.Clamp(closer ? now * 1.1f : now / 1.1f, Math.Max(0.25f, least), 4f), 2);
-
     /// <summary>A row of equal buttons centred on a point, kept on screen.</summary>
     public static Rectangle[] Row(Rectangle view, int count, int centerX, int y, int width = 96, int height = 72, int gap = 6)
     {

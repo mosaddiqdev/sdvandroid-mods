@@ -1,6 +1,6 @@
-# Easy Touch 1.1.0
+# Easy Touch 1.2.0
 
-Easier item screens and screen buttons for Stardew Valley 1.6 on Android with SMAPI.
+Easier item screens for Stardew Valley 1.6 on Android with SMAPI.
 
 - **Tap once** on an item to see its details (the game's own long-press panel).
 - **Split** a stack with -5, -1, +1, +5, Half and All. The number starts at 1 (+5 from 1 gives 5).
@@ -13,11 +13,8 @@ Easier item screens and screen buttons for Stardew Valley 1.6 on Android with SM
 
 While playing:
 
-- **Menu** button: open Bag, Skills, Social, Map, Crafting, Animals, Powers, Collections or Options directly.
-- **- and +** zoom out and in.
-- **Photo** saves a picture of the whole map you are in (the game's own screenshot). The SMAPI log shows the folder.
-- **12 slot toolbar**: slots get smaller until 12 fit.
-- **PC style date box** with the clock dial, season, weather and money.
+- **12 slot toolbar**: 12 items on screen. It uses the horizontal toolbar (the vertical one is turned off), and slots get smaller if
+  12 don't fit. With a bigger backpack, swipe the toolbar for the rest.
 
 Every part can be switched off in Generic Mod Config Menu.
 
