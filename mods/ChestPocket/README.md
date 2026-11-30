@@ -1,4 +1,4 @@
-# Chest Pocket 1.8.0
+# Chest Pocket 1.9.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -18,8 +18,9 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 ## Screen icons
 - **Orange Junimo** (on by default): tap it for quick deposit.
 - **Chest** (off by default): tap it for the chest list.
-- **To move an icon, hold it or drag it**, then lift your finger. The place is saved.
-- Both can be turned on or off in Generic Mod Config Menu.
+- **To move buttons:** in Generic Mod Config Menu, tap **Edit** next to "Move buttons" (with your save loaded). Drag the
+  two screen icons and the button used on chest screens, then tap **Done**. **Reset** puts them back.
+- Both screen icons can be turned on or off in Generic Mod Config Menu.
 
 ## Quick deposit
 Press **Q** (change it in Generic Mod Config Menu; on a phone, add the key with Custom Keys). Bag items move into

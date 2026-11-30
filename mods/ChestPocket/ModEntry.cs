@@ -25,6 +25,8 @@ public class ModConfig
     public bool ShowDepositButton { get; set; } = true; // the Junimo on the game screen
     public int DepositButtonX { get; set; } = 45;       // percent of screen
     public int DepositButtonY { get; set; } = 2;
+    public int ListButtonX { get; set; } = -1;          // the button on chest screens; -1 = below the close button
+    public int ListButtonY { get; set; } = -1;
 }
 
 public class ModEntry : Mod
@@ -40,9 +42,8 @@ public class ModEntry : Mod
     private int heldInterval = -1;   // -1 = not holding the clock
     private int heldTime;
     private bool reportedClock;
-    private readonly IconPress press = new();
-    private bool pressedDeposit;     // which screen icon the finger is on
-    private Point grab;              // where on the icon it was touched
+    private Rectangle editArea;      // the "Edit" button inside Generic Mod Config Menu
+    private int editDrawnAt = -10;   // the last tick it was on screen
 
     public override void Entry(IModHelper helper)
     {
@@ -63,7 +64,6 @@ public class ModEntry : Mod
             this.state = new BrowserState();
             this.lastUsed = null;
             this.afterClose = null;
-            this.press.Cancel();
         };
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
         helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
@@ -92,13 +92,15 @@ public class ModEntry : Mod
         : Game1.activeClickableMenu?.upperRightCloseButton?.bounds;
 
     /// <summary>The chest list button sits just below the screen's close button.</summary>
-    private static Rectangle ListButtonArea()
+    private Rectangle ListButtonArea()
     {
         Rectangle view = UiView.Rect;
         Rectangle? close = CloseButton;
         int size = Math.Clamp(close?.Height ?? 80, 64, 96);
         int x = close != null ? close.Value.X + (close.Value.Width - size) / 2 : view.Width - size - 8;
         int y = close != null ? close.Value.Bottom + 8 : 96;
+        if (this.config.ListButtonX >= 0 && this.config.ListButtonY >= 0)   // moved by the player
+            (x, y) = (view.Width * this.config.ListButtonX / 100, view.Height * this.config.ListButtonY / 100);
         return new Rectangle(Math.Clamp(x, 0, view.Width - size), Math.Clamp(y, 0, view.Height - size), size, size);
     }
 
@@ -132,7 +134,7 @@ public class ModEntry : Mod
     private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
     {
         if (OpenStorage != null)
-            this.DrawChestButton(e.SpriteBatch, ListButtonArea());
+            this.DrawChestButton(e.SpriteBatch, this.ListButtonArea());
     }
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
@@ -146,10 +148,13 @@ public class ModEntry : Mod
         if (this.config.ShowScreenButton)
             this.DrawChestButton(b, this.ChestIconArea());
         if (this.config.ShowDepositButton)
-        {
-            this.icon ??= ItemRegistry.Create("(BC)130");
-            Ui.DepositIcon(b, this.DepositIconArea(), this.icon);
-        }
+            this.DrawDepositButton(b, this.DepositIconArea());
+    }
+
+    private void DrawDepositButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area)
+    {
+        this.icon ??= ItemRegistry.Create("(BC)130");
+        Ui.DepositIcon(b, area, this.icon);
     }
 
     /*********
@@ -158,7 +163,6 @@ public class ModEntry : Mod
     private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
     {
         this.HoldClock();
-        this.UpdatePress();
 
         object? open = OpenStorage;
         if (open != null)
@@ -236,11 +240,21 @@ public class ModEntry : Mod
     private void OnTap(ButtonPressedEventArgs e)
     {
         // the buttons are drawn at UI scale, so convert the tap to match
-        Point p = ToUi(e.Cursor.ScreenPixels);
+        Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+        Point p = new((int)at.X, (int)at.Y);
+
+        // the "Edit" button in the settings menu
+        if (Game1.ticks - this.editDrawnAt <= 2 && this.editArea.Contains(p))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            this.editDrawnAt = -10;
+            this.OpenLayoutEditor();
+            return;
+        }
 
         if (OpenStorage != null)
         {
-            if (!ListButtonArea().Contains(p))
+            if (!this.ListButtonArea().Contains(p))
                 return;
             IClickableMenu menu = Game1.activeClickableMenu!;
             if (!menu.readyToClose())
@@ -249,93 +263,66 @@ public class ModEntry : Mod
             Game1.playSound("bigSelect");
             menu.exitThisMenu(false);
             this.OpenList();
-            return;
         }
-
-        if (!HudFree)
+        else if (!HudFree)
             return;
-
-        // an icon on the game screen: wait to see whether this is a tap or a drag
-        bool deposit = this.config.ShowDepositButton && this.DepositIconArea().Contains(p);
-        if (!deposit && !(this.config.ShowScreenButton && this.ChestIconArea().Contains(p)))
-            return;
-
-        this.Helper.Input.Suppress(e.Button);   // don't also walk or use a tool
-        Rectangle area = deposit ? this.DepositIconArea() : this.ChestIconArea();
-        this.pressedDeposit = deposit;
-        this.grab = new Point(p.X - area.X, p.Y - area.Y);
-        this.press.Press(p.X, p.Y);
-    }
-
-    private static Point ToUi(Vector2 screenPixels)
-    {
-        Vector2 p = Utility.ModifyCoordinatesForUIScale(screenPixels);
-        return new Point((int)p.X, (int)p.Y);
-    }
-
-    /// <summary>Follow a finger which started on a screen icon.</summary>
-    private void UpdatePress()
-    {
-        if (!this.press.Active)
-            return;
-
-        // something else took over the screen
-        bool ours = this.press.Moving ? Game1.activeClickableMenu is MoveMenu : HudFree;
-        if (!Context.IsWorldReady || !ours)
+        else if (this.config.ShowDepositButton && this.DepositIconArea().Contains(p))
         {
-            if (this.press.Moving)
-                this.Helper.WriteConfig(this.config);
-            this.press.Cancel();
-            return;
+            this.Helper.Input.Suppress(e.Button);   // don't also walk or use a tool
+            if (!Game1.player.UsingTool && !Game1.player.isEating)
+                Deposit.Run(this.config, this.Monitor);
         }
-
-        bool down = this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft);
-        Point p = ToUi(this.Helper.Input.GetCursorPosition().ScreenPixels);
-
-        switch (this.press.Update(down, p.X, p.Y))
+        else if (this.config.ShowScreenButton && this.ChestIconArea().Contains(p))
         {
-            case PressResult.Tap:
-                this.TapScreenIcon();
-                break;
-
-            case PressResult.StartMove:
-                Game1.playSound("dwop");
-                Game1.activeClickableMenu = new MoveMenu(this.DrawScreenIcons);
-                this.MoveIcon(p);
-                break;
-
-            case PressResult.Moving:
-                this.MoveIcon(p);
-                break;
-
-            case PressResult.Drop:
-                this.Helper.WriteConfig(this.config);   // where it was last dragged to
-                Game1.playSound("smallSelect");
-                Game1.activeClickableMenu = null;
-                break;
-        }
-    }
-
-    private void MoveIcon(Point finger)
-    {
-        Rectangle view = UiView.Rect;
-        int x = IconPress.Percent(finger.X - this.grab.X, view.Width, ScreenButtonSize);
-        int y = IconPress.Percent(finger.Y - this.grab.Y, view.Height, ScreenButtonSize);
-        if (this.pressedDeposit)
-            (this.config.DepositButtonX, this.config.DepositButtonY) = (x, y);
-        else
-            (this.config.ButtonX, this.config.ButtonY) = (x, y);
-    }
-
-    private void TapScreenIcon()
-    {
-        if (!this.pressedDeposit)
-        {
+            this.Helper.Input.Suppress(e.Button);
             Game1.playSound("bigSelect");
             this.OpenList();
         }
-        else if (!Game1.player.UsingTool && !Game1.player.isEating)
-            Deposit.Run(this.config, this.Monitor);
+    }
+
+    /*********
+    ** Moving the buttons
+    *********/
+    private void OpenLayoutEditor()
+    {
+        // buttons which are switched off can still be placed, and say so
+        string Off(bool shown) => shown ? "" : " (off)";
+        var items = new System.Collections.Generic.List<Movable>
+        {
+            new("Chest screens", this.ListButtonArea, this.DrawChestButton,
+                (x, y) => (this.config.ListButtonX, this.config.ListButtonY) = (x, y)),
+            new("Chest list" + Off(this.config.ShowScreenButton), this.ChestIconArea, this.DrawChestButton,
+                (x, y) => (this.config.ButtonX, this.config.ButtonY) = (x, y)),
+            new("Quick deposit" + Off(this.config.ShowDepositButton), this.DepositIconArea, this.DrawDepositButton,
+                (x, y) => (this.config.DepositButtonX, this.config.DepositButtonY) = (x, y))
+        };
+
+        Game1.playSound("bigSelect");
+        Game1.activeClickableMenu = new LayoutMenu(items, this.ResetPositions, () => this.Helper.WriteConfig(this.config));
+    }
+
+    private void ResetPositions()
+    {
+        var fresh = new ModConfig();
+        (this.config.ButtonX, this.config.ButtonY) = (fresh.ButtonX, fresh.ButtonY);
+        (this.config.DepositButtonX, this.config.DepositButtonY) = (fresh.DepositButtonX, fresh.DepositButtonY);
+        (this.config.ListButtonX, this.config.ListButtonY) = (fresh.ListButtonX, fresh.ListButtonY);
+    }
+
+    /// <summary>Draw the "Edit" button in Generic Mod Config Menu. Taps on it are handled in <see cref="OnTap"/>.</summary>
+    private void DrawEditOption(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Vector2 position)
+    {
+        string text = Context.IsWorldReady ? "Edit" : "Load a save first";
+        Vector2 size = Game1.smallFont.MeasureString(text);
+        var area = new Rectangle((int)position.X, (int)position.Y, Math.Max(160, (int)size.X + 40), 60);
+        Ui.GameBox(b, area);
+        b.DrawString(Game1.smallFont, text, new Vector2((int)(area.Center.X - size.X / 2), (int)(area.Center.Y - size.Y / 2)), Game1.textColor);
+
+        if (Context.IsWorldReady)
+        {
+            this.editArea = area;
+            this.editDrawnAt = Game1.ticks;
+        }
     }
 
     private void OnOpenKey(SButton button)
@@ -417,9 +404,10 @@ public class ModEntry : Mod
             () => "Gold parsnips may go to the chest with normal parsnips.");
         menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Never deposit the first row",
             () => "Keeps your toolbar items (first 12 slots).");
+        menu.AddComplexOption(this.ModManifest, () => "Move buttons", this.DrawEditOption,
+            tooltip: () => "Drag the buttons where you want them. Save any other changes first.", height: () => 72);
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Quick deposit icon on game screen",
-            () => "The orange Junimo. Hold it and drag to move it.");
-        menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Chest icon on game screen",
-            () => "Hold it and drag to move it.");
+            () => "The orange Junimo.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Chest icon on game screen");
     }
 }
