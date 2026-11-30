@@ -1,8 +1,8 @@
 {
   "Name": "Easy Touch",
   "Author": "You",
-  "Version": "1.0.0",
-  "Description": "Tap an item to see its details, split stacks, drop items, double tap to move, and +/- buttons for buying, selling and crafting.",
+  "Version": "1.1.0",
+  "Description": "Tap an item to see its details, split stacks, drop items, double tap to move, +/- buttons for buying, selling and crafting, menu, zoom and screenshot buttons, a 12 slot toolbar and the PC date box.",
   "UniqueID": "You.EasyTouch",
   "EntryDll": "EasyTouch.dll",
   "MinimumApiVersion": "4.1.0",
