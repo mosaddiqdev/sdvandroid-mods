@@ -31,15 +31,19 @@ namespace StardewModdingAPI
     public interface IGameContentHelper : IModLinked
     {
         bool InvalidateCache(string assetName);
+        bool InvalidateCache(Func<IAssetInfo, bool> predicate);
     }
 
     public interface IAssetName
     {
+        string Name { get; }
         bool IsEquivalentTo(string? assetName, bool useBaseName = false);
     }
 
     public interface IAssetInfo
     {
+        IAssetName NameWithoutLocale { get; }
+        Type DataType { get; }
     }
 
     public interface IAssetData<TValue> : IAssetInfo where TValue : notnull
@@ -50,6 +54,11 @@ namespace StardewModdingAPI
     public interface IAssetData : IAssetData<object>
     {
         IAssetDataForDictionary<TKey, TValue> AsDictionary<TKey, TValue>();
+        IAssetDataForImage AsImage();
+    }
+
+    public interface IAssetDataForImage : IAssetData<Texture2D>
+    {
     }
 
     public interface IAssetDataForDictionary<TKey, TValue> : IAssetData<System.Collections.Generic.IDictionary<TKey, TValue>>
@@ -99,6 +108,7 @@ namespace StardewModdingAPI.Events
     public class AssetRequestedEventArgs : EventArgs
     {
         public IAssetName NameWithoutLocale => null!;
+        public Type DataType => null!;
         public void Edit(Action<IAssetData> apply, AssetEditPriority priority = AssetEditPriority.Default, string? onBehalfOf = null) { }
     }
 

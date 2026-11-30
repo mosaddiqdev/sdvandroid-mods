@@ -1,0 +1,12 @@
+{
+  "Name": "Soft Valley",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "A gentle recolour of the outdoors with three styles: Soft, Earthy and Fresh.",
+  "UniqueID": "You.SoftValley",
+  "EntryDll": "SoftValley.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
