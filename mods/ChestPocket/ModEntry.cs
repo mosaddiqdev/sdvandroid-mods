@@ -404,10 +404,28 @@ public class ModEntry : Mod
             () => "Gold parsnips may go to the chest with normal parsnips.");
         menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Never deposit the first row",
             () => "Keeps your toolbar items (first 12 slots).");
-        menu.AddComplexOption(this.ModManifest, () => "Move buttons", this.DrawEditOption,
-            tooltip: () => "Drag the buttons where you want them. Save any other changes first.", height: () => 72);
+        this.AddEditButton();
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Quick deposit icon on game screen",
             () => "The orange Junimo.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Chest icon on game screen");
+    }
+
+    private void AddEditButton()
+    {
+        try
+        {
+            var menu = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuDrawApi>("spacechase0.GenericModConfigMenu");
+            if (menu == null)
+            {
+                this.Monitor.Log("This Generic Mod Config Menu can't show the \"Move buttons\" button.", LogLevel.Warn);
+                return;
+            }
+            menu.AddComplexOption(this.ModManifest, () => "Move buttons", this.DrawEditOption,
+                tooltip: () => "Drag the buttons where you want them. Save any other changes first.", height: () => 72);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("Couldn't add the \"Move buttons\" button: " + ex, LogLevel.Warn);
+        }
     }
 }
