@@ -2,6 +2,7 @@ using System;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.TerrainFeatures;
 using StardewValley.Tools;
@@ -15,10 +16,13 @@ namespace ScytheHarvest;
 public class ModEntry : Mod
 {
     private static IMonitor log = null!;
+    private static ModConfig config = new();
 
     public override void Entry(IModHelper helper)
     {
         log = this.Monitor;
+        config = helper.ReadConfig<ModConfig>();
+        helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         try
         {
             var harmony = new Harmony(this.ModManifest.UniqueID);
@@ -36,6 +40,19 @@ public class ModEntry : Mod
         }
     }
 
+    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    {
+        var gmcm = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
+        if (gmcm == null)
+            return;
+
+        gmcm.Register(this.ModManifest, () => config = new ModConfig(), () => this.Helper.WriteConfig(config));
+        gmcm.AddBoolOption(this.ModManifest, () => config.ScytheHarvest, v => config.ScytheHarvest = v,
+            () => "Scythe harvests all crops", () => "The Iridium Scythe can always do this, as in the normal game.");
+        gmcm.AddBoolOption(this.ModManifest, () => config.Replant, v => config.Replant = v,
+            () => "Replant with held seeds", () => "Pick a crop while holding seeds to plant one there.");
+    }
+
     /// <summary>A ripe crop which is normally picked by hand.</summary>
     private static bool IsRipeHandCrop(HoeDirt dirt) =>
         dirt.crop != null && (int)dirt.crop.GetHarvestMethod() == 0 && dirt.readyForHarvest();
@@ -49,7 +66,7 @@ public class ModEntry : Mod
         try
         {
             // regrowing crops are still there, and so is anything which couldn't be picked
-            if (!__state || __instance.crop != null)
+            if (!config.Replant || !__state || __instance.crop != null)
                 return;
 
             Farmer who = Game1.player;
@@ -75,7 +92,7 @@ public class ModEntry : Mod
     {
         try
         {
-            if (t is not MeleeWeapon scythe || !scythe.isScythe() || !IsRipeHandCrop(__instance))
+            if (!config.ScytheHarvest || t is not MeleeWeapon scythe || !scythe.isScythe() || !IsRipeHandCrop(__instance))
                 return;
 
             // the last argument is the game's own "harvest this with a scythe"; true means the plant is used up
@@ -94,7 +111,7 @@ public class ModEntry : Mod
         try
         {
             Farmer who = Game1.player;
-            if (who.CurrentTool is not MeleeWeapon scythe || !scythe.isScythe() || !IsRipeHandCrop(__instance))
+            if (!config.ScytheHarvest || who.CurrentTool is not MeleeWeapon scythe || !scythe.isScythe() || !IsRipeHandCrop(__instance))
                 return true;
 
             // the same steps the game takes for crops which need a scythe

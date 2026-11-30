@@ -1,9 +1,12 @@
 {
   "Name": "Scythe Harvest",
   "Author": "You",
-  "Version": "1.1.0",
+  "Version": "1.2.0",
   "Description": "Every scythe harvests all ripe crops in its swing, like wheat. Pick a crop while holding seeds to replant.",
   "UniqueID": "You.ScytheHarvest",
   "EntryDll": "ScytheHarvest.dll",
-  "MinimumApiVersion": "4.1.0"
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
 }

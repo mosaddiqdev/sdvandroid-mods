@@ -1,4 +1,4 @@
-# Scythe Harvest 1.1.0
+# Scythe Harvest 1.2.0
 
 Hold any scythe and swing: every ripe crop in the swing is harvested, like wheat. Items drop on the ground and are
 picked up as you walk over them. Tapping a ripe crop while holding a scythe also swings.
@@ -17,3 +17,8 @@ Hold seeds and tap a ripe crop: it is picked, and one of the held seeds is plant
 - Crops which need a scythe (like wheat) can't be picked with seeds in hand.
 
 The scythe part uses the game's own scythe harvest, which the game normally allows only for the Iridium Scythe.
+
+## Settings
+
+Both features can be turned off separately in Generic Mod Config Menu (or `config.json`):
+**Scythe harvests all crops** and **Replant with held seeds**. Both are on by default.
