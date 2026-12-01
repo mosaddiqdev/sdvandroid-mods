@@ -1,0 +1,12 @@
+{
+  "Name": "Pierre's Red Cabbage",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Pierre sells Red Cabbage and its seeds all year.",
+  "UniqueID": "You.PierreCabbage",
+  "EntryDll": "PierreCabbage.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
