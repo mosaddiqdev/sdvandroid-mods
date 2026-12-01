@@ -22,6 +22,7 @@ public class ModConfig
     public string DepositReach { get; set; } = Deposit.ReachHere;
     public bool DepositAnyQuality { get; set; } = true;
     public bool DepositKeepToolbar { get; set; }
+    public bool DepositKeepHeld { get; set; }
     public bool ShowDepositButton { get; set; } = true; // the Junimo on the game screen
     public int DepositButtonX { get; set; } = 45;       // percent of screen
     public int DepositButtonY { get; set; } = 2;
@@ -414,6 +415,8 @@ public class ModEntry : Mod
         menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Keep my toolbar",
             () => "Quick Stash leaves your first 12 slots alone.");
         this.AddEditButton();
+        menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepHeld, v => this.config.DepositKeepHeld = v, () => "Keep what I'm holding",
+            () => "Quick Stash leaves the selected item in your bag.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Show Quick Stash button",
             () => "The Junimo with a chest. Tap it to stash.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Show storage button",

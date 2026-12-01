@@ -1,4 +1,4 @@
-# Chest Pocket 1.10.0
+# Chest Pocket 1.10.1
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -31,7 +31,10 @@ When several chests hold it, they're filled in this order: same quality first, t
 then the chest with the most of that item, then this place and the nearest. A full chest passes the rest to the next
 one; what fits nowhere stays in the bag.
 
-- Never moved: tools and weapons, the item in your hand, quest and special items, and anything no chest holds.
+- Never moved: tools and weapons, quest and special items, and anything no chest holds.
+- Different colours of the same flower count as one item. Wines, roe and other flavoured goods stay with their own kind.
+- When nothing moves, the message says why, and the SMAPI log lists every item which stayed.
+- **Keep what I'm holding**: off by default.
 - Never used: the shipping bin, mini shipping bins, dressers, auto-grabbers, Junimo huts, hoppers, hidden chests, and
   (co-op) chests another player has open. Chests, fridges, big chests and Junimo chests are used.
 - **Stash into**: This place (default) or Everywhere.
