@@ -23,12 +23,14 @@ internal static class Deposit
         var targets = Targets(config.DepositReach == ReachEverywhere);
         if (targets.Count == 0)
         {
-            Game1.showRedMessage(config.DepositReach == ReachEverywhere ? "No chests to put things in." : "No chests here.");
+            Game1.showRedMessage(config.DepositReach == ReachEverywhere ? "You don't have any chests yet." : "No chests around here.");
             return;
         }
 
         int moved = 0, leftOver = 0;
         var used = new HashSet<Chest>();
+        var kinds = new HashSet<string>();   // what moved, to picture it in the message
+        Item? sample = null;
         for (int slot = 0; slot < who.Items.Count; slot++)
         {
             Item? item = who.Items[slot];
@@ -44,6 +46,7 @@ internal static class Deposit
             if (ranked.Count == 0)
                 continue;   // nothing holds it, so it stays
             ranked.Sort((a, b) => Rank.Compare(a.Rank, b.Rank));
+            Item picture = item.getOne();
 
             foreach (var (target, _) in ranked)
             {
@@ -55,7 +58,9 @@ internal static class Deposit
                 {
                     moved += count;
                     used.Add(target.Chest);
-                    monitor.Log($"Quick deposit: {count} x {item.Name} -> {target.Entry.Name} ({target.Entry.Place})");
+                    kinds.Add(item.QualifiedItemId);
+                    sample ??= picture;
+                    monitor.Log($"Quick stash: {count} x {item.Name} -> {target.Entry.Name} ({target.Entry.Place})");
                 }
                 if (left == null)
                 {
@@ -68,16 +73,21 @@ internal static class Deposit
                 leftOver += rest.Stack;
         }
 
-        string full = leftOver > 0 ? $" {leftOver} didn't fit." : "";
+        string full = leftOver > 0 ? $" {leftOver} wouldn't fit." : "";
         if (moved > 0)
         {
             Game1.playSound("Ship");
-            Game1.addHUDMessage(new HUDMessage($"Put away {moved} item{(moved == 1 ? "" : "s")} in {used.Count} chest{(used.Count == 1 ? "" : "s")}.{full}"));
+            var message = new HUDMessage($"Stashed {moved} item{(moved == 1 ? "" : "s")} in {used.Count} chest{(used.Count == 1 ? "" : "s")}.{full}")
+            {
+                // one kind of item shows itself; a mix shows a chest
+                messageSubject = kinds.Count == 1 ? sample : ItemRegistry.Create("(BC)130")
+            };
+            Game1.addHUDMessage(message);
         }
         else if (leftOver > 0)
-            Game1.showRedMessage("Those chests are full.");
+            Game1.showRedMessage("Your matching chests are full.");
         else
-            Game1.showRedMessage("Nothing to put away.");
+            Game1.showRedMessage("Nothing in your bag matches a chest.");
     }
 
     private record Target(ChestEntry Entry, Chest Chest, bool Here, float Distance);

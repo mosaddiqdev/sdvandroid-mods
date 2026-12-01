@@ -1,4 +1,4 @@
-# Custom Keys (v0.9.3, untested in game)
+# Custom Keys (v0.9.4, untested in game)
 
 Build: see the repository README.
 

@@ -7,6 +7,7 @@
     <!-- everything here exists on the phone already, so nothing is copied into the mod -->
     <ProjectReference Include="..\..\refs\StardewModdingAPI\StardewModdingAPI.csproj" Private="false" />
     <ProjectReference Include="..\..\refs\CoreInterfaces\CoreInterfaces.csproj" Private="false" />
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" PrivateAssets="all" />
     <Reference Include="MonoGame.Framework" HintPath="$(GameDllPath)\MonoGame.Framework.dll" Private="false" />
     <Reference Include="StardewValley" HintPath="$(GameDllPath)\StardewValley.dll" Private="false" />
     <Reference Include="StardewValley.GameData" HintPath="$(GameDllPath)\StardewValley.GameData.dll" Private="false" />

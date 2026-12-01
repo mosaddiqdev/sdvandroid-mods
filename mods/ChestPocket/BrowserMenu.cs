@@ -203,7 +203,7 @@ internal class BrowserMenu : IClickableMenu
         }, tap);
         int y = this.card.Y + 24 + 72 + 12 + 30;
         Field(new Rectangle(x, y, half, row), "Name", chest.Name, () => this.Ask("Name", chest.Name, text => chest.Name = text));
-        Field(new Rectangle(x + half + 16, y, half, row), "Group", chest.Group, () => this.Ask("Group (empty = location)", chest.Group, text => chest.Group = text));
+        Field(new Rectangle(x + half + 16, y, half, row), "Group", chest.Group, () => this.Ask("Group (blank uses the location)", chest.Group, text => chest.Group = text));
         y += row + 12;
 
         // order stepper, favorite, hidden
@@ -213,7 +213,7 @@ internal class BrowserMenu : IClickableMenu
         var more = new Rectangle(order.Right - 48, y, 48, row);
         this.Add(less, null, () => chest.Order = Math.Max(0, chest.Order - 1));
         this.Add(more, null, () => chest.Order = Math.Min(999, chest.Order + 1));
-        this.Add(value, null, () => this.Ask("Order (empty = none)", chest.Order == 0 ? "" : chest.Order.ToString(),
+        this.Add(value, null, () => this.Ask("Order (blank for none)", chest.Order == 0 ? "" : chest.Order.ToString(),
             text => chest.Order = int.TryParse(text, out int number) ? Math.Clamp(number, 0, 999) : 0));
         this.Add(order, b =>
         {
@@ -261,7 +261,7 @@ internal class BrowserMenu : IClickableMenu
         this.Add(reset, b => Ui.Button(b, reset, "Reset", text: Theme.Danger), () => chest.Reset());
         if (automate)
             this.Add(Rectangle.Empty, b => Ui.Text(b, new Rectangle(reset.Right + 12, y, inner - 384, row),
-                "Automate applies changes next day", Theme.Faint, center: true, scale: 0.8f), () => { });
+                "Automate picks this up tomorrow", Theme.Faint, center: true, scale: 0.8f), () => { });
         var done = new Rectangle(this.card.Right - 24 - 180, y, 180, row);
         this.Add(done, b => Ui.Button(b, done, "Done", primary: true), Done);
     }
@@ -529,7 +529,7 @@ internal class BrowserMenu : IClickableMenu
         Ui.Card(b, this.search, Theme.Surface, searching ? Theme.Accent : Theme.Border);
         Ui.Draw(b, Icon.Search, new Rectangle(this.search.X + 16, this.search.Center.Y - 12, 24, 24), Theme.Muted);
         Ui.Text(b, new Rectangle(this.search.X + 52, this.search.Y, this.search.Width - 52 - TopBar, this.search.Height),
-            searching ? this.state.Search : "Search items, kinds or names", searching ? Theme.Text : Theme.Faint, bold: searching);
+            searching ? this.state.Search : "Find an item or chest", searching ? Theme.Text : Theme.Faint, bold: searching);
         if (searching)
             Ui.Draw(b, Icon.Clear, new Rectangle(this.search.Right - 42, this.search.Center.Y - 14, 28, 28), Theme.Muted);
     }
@@ -575,7 +575,7 @@ internal class BrowserMenu : IClickableMenu
         if (this.shown.Count == 0)
         {
             Ui.Text(b, new Rectangle(this.list.X, this.list.Y, this.list.Width, this.RowHeight),
-                this.state.Search.Length > 0 ? "Nothing found" : "Nothing stored here yet", Theme.Muted, bold: true, center: true);
+                this.state.Search.Length > 0 ? "No matches. Try fewer letters." : "Nothing stored here yet", Theme.Muted, bold: true, center: true);
             return;
         }
 

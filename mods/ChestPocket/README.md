@@ -1,4 +1,4 @@
-# Chest Pocket 1.9.1
+# Chest Pocket 1.10.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -7,7 +7,7 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - Press **P** (change it in Generic Mod Config Menu). It opens the last one you used, or a chest nearby. Press again to close.
   On a phone without a keyboard, add a P key with Custom Keys, or turn on the screen icon.
 - On a chest screen, tap the chest button below the close button to see everything.
-- Optional chest icon on the game screen: turn on "Chest icon on game screen" in Generic Mod Config Menu (off by default).
+- Optional chest icon on the game screen: turn on "Show storage button" in Generic Mod Config Menu (off by default).
 - Left column: All, Favorites, then places or your own groups. Drag to scroll.
 - Painted chests show their colour on the chest, its tile and the row's edge.
 - Star: tap to favorite (listed first). Solid gold = favorite, outline = not. Edit: name, group, favorite, hide, reset.
@@ -15,14 +15,15 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
   small typos are forgiven, and it shows how many you have in each place.
 - Names, groups and hidden settings from Chests Anywhere are reused.
 
-## Screen icons
-- **Orange Junimo** (on by default): tap it for quick deposit.
-- **Chest** (off by default): tap it for the chest list.
-- **To move buttons:** in Generic Mod Config Menu, tap **Edit** next to "Move buttons" (with your save loaded). Drag the
-  two screen icons and the button used on chest screens, then tap **Done**. **Reset** puts them back.
-- Both screen icons can be turned on or off in Generic Mod Config Menu.
+## Screen buttons
+- **Quick Stash** (a Junimo holding a chest, shown by default): tap it to stash.
+- **Storage** (a chest, off by default): tap it for the storage list.
+- **To arrange them:** in Generic Mod Config Menu, tap **Arrange** next to "Button layout" (with your save loaded).
+  Drag a button to move it; tap one to change its **Size** and **Opacity**. This includes the button shown on chest
+  screens ("In chests"). **Done** saves, **Reset** puts everything back. The toolbar stays on screen while you arrange;
+  with Custom Keys 0.9.4 or later your keys do too.
 
-## Quick deposit
+## Quick Stash
 Press **Q** (change it in Generic Mod Config Menu; on a phone, add the key with Custom Keys). Bag items move into
 chests which **already hold the same item**. You can also press it on the bag screen.
 
@@ -33,9 +34,9 @@ one; what fits nowhere stays in the bag.
 - Never moved: tools and weapons, the item in your hand, quest and special items, and anything no chest holds.
 - Never used: the shipping bin, mini shipping bins, dressers, auto-grabbers, Junimo huts, hoppers, hidden chests, and
   (co-op) chests another player has open. Chests, fridges, big chests and Junimo chests are used.
-- **Quick deposit into chests**: This place (default) or Everywhere.
-- **Deposit any quality together**: on by default.
-- **Never deposit the first row**: off by default.
+- **Stash into**: This place (default) or Everywhere.
+- **Mix qualities**: on by default.
+- **Keep my toolbar**: off by default.
 - To keep one chest out of it, hide that chest in the edit screen. The SMAPI log lists where each item went.
 
 ## Edit screen

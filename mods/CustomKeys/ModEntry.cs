@@ -18,8 +18,11 @@ public class ModEntry : Mod
     private bool keysHidden;
 
     /// <summary>Whether keys are shown on the current screen. By default that's only while playing, and never during scenes.</summary>
-    private bool OnKeyScreen => !Scene.Busy && (Context.IsPlayerFree && Game1.activeClickableMenu == null
+    private bool OnKeyScreen => !Scene.Busy && !Arranging && (Context.IsPlayerFree && Game1.activeClickableMenu == null
         || this.config.ShowKeysInMenus && Game1.activeClickableMenu is not (null or EditorMenu));
+
+    /// <summary>Another mod is arranging its buttons: keys are shown so it can avoid them, but they don't respond.</summary>
+    private static bool Arranging => Game1.activeClickableMenu?.GetType().FullName == "ChestPocket.LayoutMenu";
 
     /// <summary>The hide button only applies while it's enabled, so disabling it can't strand hidden keys.</summary>
     private bool KeysHidden => this.config.ShowHideButton && this.keysHidden;
@@ -80,7 +83,8 @@ public class ModEntry : Mod
 
     private void Draw(SpriteBatch b)
     {
-        if (!this.OnKeyScreen)
+        bool arranging = Arranging;
+        if (!this.OnKeyScreen && !arranging)
             return;
 
         if (!this.KeysHidden)
@@ -92,7 +96,7 @@ public class ModEntry : Mod
         if (this.config.ShowHideButton)
             Ui.HideButton(b, this.config.HideButton, this.keysHidden, this.config.HideButton.Opacity);
 
-        if (this.config.ShowEditButton && Context.IsPlayerFree)
+        if (this.config.ShowEditButton && (Context.IsPlayerFree || arranging))
             Ui.KeyboardButton(b, this.config.EditButton, this.config.EditButton.Opacity);
     }
 

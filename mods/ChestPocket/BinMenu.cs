@@ -20,7 +20,7 @@ internal class BinMenu : IClickableMenu
     private Rectangle binUp, binDown;
     private int cell, columns, rows, page;
     private Item? lastShipped;
-    private string message = "Tap a bag item to ship it. Tap a bin item to take it back.";
+    private string message = "Tap an item to ship it. Tap it in the bin to take it back.";
 
     /// <summary>The close button. The chest list button goes below it.</summary>
     public Rectangle CloseArea { get; private set; }
@@ -117,7 +117,7 @@ internal class BinMenu : IClickableMenu
                 return;
             }
 
-            this.message = $"Shipped {item.Stack} x {item.DisplayName} ({Value(item):N0}g). Tap it on the right to take it back.";
+            this.message = $"Shipped {item.Stack} x {item.DisplayName} for {Value(item):N0}g. Changed your mind? Tap it on the right.";
             Transfer.Ship(this.farm.getShippingBin(Game1.player), item, Game1.player.removeItemFromInventory);
             this.lastShipped = item;
             this.page = 0;
@@ -135,14 +135,14 @@ internal class BinMenu : IClickableMenu
             Item item = binItems[i];
             if (!Game1.player.couldInventoryAcceptThisItem(item))
             {
-                this.message = "Your bag is full.";
+                this.message = "No room in your bag.";
                 Game1.playSound("cancel");
                 return;
             }
 
             string name = item.DisplayName;
             bool all = Transfer.Take(this.farm.getShippingBin(Game1.player), item, Game1.player.addItemToInventory);
-            this.message = all ? $"Took back {name}." : $"Your bag could only fit some of the {name}.";
+            this.message = all ? $"Back in your bag: {name}." : $"Only some of the {name} fit in your bag.";
             this.ClampPage(this.BinItems.Count);
             this.UpdateLastShipped();
             Game1.playSound("coin");
@@ -170,7 +170,7 @@ internal class BinMenu : IClickableMenu
 
         // header: title, then tonight's earnings as a badge
         Ui.Text(b, new Rectangle(this.header.X, this.header.Y, 260, Header), "Shipping bin", Theme.Text, bold: true, scale: 1.15f);
-        string earnings = $"Tonight  ~{binItems.Sum(Value):N0}g";
+        string earnings = $"Tonight: about {binItems.Sum(Value):N0}g";
         int badgeWidth = Math.Min(Ui.TextWidth(earnings) + 36, this.header.Width - 270);
         var badge = new Rectangle(this.header.Right - badgeWidth, this.header.Y + 4, badgeWidth, Header - 8);
         Ui.Card(b, badge, Theme.Surface);
@@ -183,7 +183,7 @@ internal class BinMenu : IClickableMenu
 
         Ui.Text(b, new Rectangle(this.bag.X + 4, titleY + 2, this.bag.Width, Title - 6), "Your bag", Theme.Muted, bold: true, scale: 0.9f);
         bool paged = binItems.Count > this.PerPage;
-        Ui.Text(b, new Rectangle(this.bin.X + 4, titleY + 2, this.bin.Width - (paged ? 128 : 0), Title - 6), $"In the bin  {binItems.Count}", Theme.Muted, bold: true, scale: 0.9f);
+        Ui.Text(b, new Rectangle(this.bin.X + 4, titleY + 2, this.bin.Width - (paged ? 128 : 0), Title - 6), $"In the bin: {binItems.Count}", Theme.Muted, bold: true, scale: 0.9f);
         if (paged)
         {
             foreach (var (area, icon) in new[] { (this.binUp, Icon.Up), (this.binDown, Icon.Down) })

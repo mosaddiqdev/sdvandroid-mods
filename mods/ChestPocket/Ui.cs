@@ -200,19 +200,4 @@ internal static class Ui
             }
         }
     }
-
-    private static Texture2D? junimo;
-
-    /// <summary>The quick deposit icon: the game's Junimo carrying, with a small chest in the corner.</summary>
-    public static void DepositIcon(SpriteBatch b, Rectangle r, StardewValley.Item chest)
-    {
-        GameBox(b, r);
-        junimo ??= Game1.content.Load<Texture2D>("Characters\\Junimo");
-
-        // frame 44 of the sheet (8 frames of 16x16 per row) is the first of the carrying animation
-        int size = (r.Width - 16) / 16 * 16;
-        b.Draw(junimo, new Rectangle(r.Center.X - size / 2, r.Center.Y - size / 2, size, size), new Rectangle(64, 80, 16, 16), Color.Orange);
-        int small = r.Width * 2 / 5;
-        Item(b, chest, r.Right - small - 4, r.Bottom - small - 4, small);
-    }
 }

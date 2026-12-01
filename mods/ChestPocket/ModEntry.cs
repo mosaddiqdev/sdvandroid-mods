@@ -27,6 +27,12 @@ public class ModConfig
     public int DepositButtonY { get; set; } = 2;
     public int ListButtonX { get; set; } = -1;          // the button on chest screens; -1 = below the close button
     public int ListButtonY { get; set; } = -1;
+    public int ButtonSize { get; set; } = 100;          // percent, for the storage button on the game screen
+    public int ButtonOpacity { get; set; } = 100;
+    public int DepositButtonSize { get; set; } = 100;
+    public int DepositButtonOpacity { get; set; } = 100;
+    public int ListButtonSize { get; set; } = 100;
+    public int ListButtonOpacity { get; set; } = 100;
 }
 
 public class ModEntry : Mod
@@ -38,7 +44,6 @@ public class ModEntry : Mod
     private BrowserState state = new();
     private object? lastUsed;
     private Action? afterClose;
-    private Item? icon;
     private int heldInterval = -1;   // -1 = not holding the clock
     private int heldTime;
     private bool reportedClock;
@@ -57,6 +62,7 @@ public class ModEntry : Mod
             helper.WriteConfig(this.config);
         }
 
+        ToolbarInEditor.Apply(this.ModManifest.UniqueID, this.Monitor);
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
@@ -96,7 +102,7 @@ public class ModEntry : Mod
     {
         Rectangle view = UiView.Rect;
         Rectangle? close = CloseButton;
-        int size = Math.Clamp(close?.Height ?? 80, 64, 96);
+        int size = Math.Clamp(close?.Height ?? 80, 64, 96) * Math.Clamp(this.config.ListButtonSize, 60, 180) / 100;
         int x = close != null ? close.Value.X + (close.Value.Width - size) / 2 : view.Width - size - 8;
         int y = close != null ? close.Value.Bottom + 8 : 96;
         if (this.config.ListButtonX >= 0 && this.config.ListButtonY >= 0)   // moved by the player
@@ -104,37 +110,36 @@ public class ModEntry : Mod
         return new Rectangle(Math.Clamp(x, 0, view.Width - size), Math.Clamp(y, 0, view.Height - size), size, size);
     }
 
-    private static Rectangle ScreenArea(int percentX, int percentY)
+    private static Rectangle ScreenArea(int percentX, int percentY, int sizePercent)
     {
         Rectangle view = UiView.Rect;
-        int x = Math.Clamp(view.Width * percentX / 100, 0, view.Width - ScreenButtonSize);
-        int y = Math.Clamp(view.Height * percentY / 100, 0, view.Height - ScreenButtonSize);
-        return new Rectangle(x, y, ScreenButtonSize, ScreenButtonSize);
+        int size = ScreenButtonSize * Math.Clamp(sizePercent, 60, 180) / 100;
+        int x = Math.Clamp(view.Width * percentX / 100, 0, view.Width - size);
+        int y = Math.Clamp(view.Height * percentY / 100, 0, view.Height - size);
+        return new Rectangle(x, y, size, size);
     }
 
-    private Rectangle ChestIconArea() => ScreenArea(this.config.ButtonX, this.config.ButtonY);
-    private Rectangle DepositIconArea() => ScreenArea(this.config.DepositButtonX, this.config.DepositButtonY);
+    private Rectangle ChestIconArea() => ScreenArea(this.config.ButtonX, this.config.ButtonY, this.config.ButtonSize);
+    private Rectangle DepositIconArea() => ScreenArea(this.config.DepositButtonX, this.config.DepositButtonY, this.config.DepositButtonSize);
 
     private static bool HudFree => Context.IsPlayerFree && Game1.activeClickableMenu == null && !Scene.Busy;
 
     /*********
     ** Drawing
     *********/
-    private void DrawChestButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area)
-    {
-        if (Game1.activeClickableMenu is BinMenu)
-            Ui.Card(b, area, Theme.Raised);   // matches our own screen
-        else
-            Ui.GameBox(b, area);
-        this.icon ??= ItemRegistry.Create("(BC)130");   // the game's chest
-        int inner = area.Width - 16;
-        Ui.Item(b, this.icon, area.X + 8, area.Y + 8, inner);
-    }
+    private void DrawListButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area) =>
+        Buttons.Storage(b, area, this.config.ListButtonOpacity / 100f);
+
+    private void DrawChestButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area) =>
+        Buttons.Storage(b, area, this.config.ButtonOpacity / 100f);
+
+    private void DrawDepositButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area) =>
+        Buttons.Stash(b, area, this.config.DepositButtonOpacity / 100f);
 
     private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
     {
         if (OpenStorage != null)
-            this.DrawChestButton(e.SpriteBatch, this.ListButtonArea());
+            this.DrawListButton(e.SpriteBatch, this.ListButtonArea());
     }
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
@@ -149,12 +154,6 @@ public class ModEntry : Mod
             this.DrawChestButton(b, this.ChestIconArea());
         if (this.config.ShowDepositButton)
             this.DrawDepositButton(b, this.DepositIconArea());
-    }
-
-    private void DrawDepositButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area)
-    {
-        this.icon ??= ItemRegistry.Create("(BC)130");
-        Ui.DepositIcon(b, area, this.icon);
     }
 
     /*********
@@ -285,34 +284,44 @@ public class ModEntry : Mod
     *********/
     private void OpenLayoutEditor()
     {
-        // buttons which are switched off can still be placed, and say so
-        string Off(bool shown) => shown ? "" : " (off)";
+        // switched-off buttons can still be arranged, and say so
+        string Hidden(bool shown) => shown ? "" : " (hidden)";
+        ModConfig c = this.config;
         var items = new System.Collections.Generic.List<Movable>
         {
-            new("Chest screens", this.ListButtonArea, this.DrawChestButton,
-                (x, y) => (this.config.ListButtonX, this.config.ListButtonY) = (x, y)),
-            new("Chest list" + Off(this.config.ShowScreenButton), this.ChestIconArea, this.DrawChestButton,
-                (x, y) => (this.config.ButtonX, this.config.ButtonY) = (x, y)),
-            new("Quick deposit" + Off(this.config.ShowDepositButton), this.DepositIconArea, this.DrawDepositButton,
-                (x, y) => (this.config.DepositButtonX, this.config.DepositButtonY) = (x, y))
+            new("In chests", this.ListButtonArea, this.DrawListButton,
+                (x, y) => (this.config.ListButtonX, this.config.ListButtonY) = (x, y),
+                () => this.config.ListButtonSize, v => this.config.ListButtonSize = v,
+                () => this.config.ListButtonOpacity, v => this.config.ListButtonOpacity = v),
+            new("Storage" + Hidden(c.ShowScreenButton), this.ChestIconArea, this.DrawChestButton,
+                (x, y) => (this.config.ButtonX, this.config.ButtonY) = (x, y),
+                () => this.config.ButtonSize, v => this.config.ButtonSize = v,
+                () => this.config.ButtonOpacity, v => this.config.ButtonOpacity = v),
+            new("Quick Stash" + Hidden(c.ShowDepositButton), this.DepositIconArea, this.DrawDepositButton,
+                (x, y) => (this.config.DepositButtonX, this.config.DepositButtonY) = (x, y),
+                () => this.config.DepositButtonSize, v => this.config.DepositButtonSize = v,
+                () => this.config.DepositButtonOpacity, v => this.config.DepositButtonOpacity = v)
         };
 
         Game1.playSound("bigSelect");
-        Game1.activeClickableMenu = new LayoutMenu(items, this.ResetPositions, () => this.Helper.WriteConfig(this.config));
+        Game1.activeClickableMenu = new LayoutMenu(items, this.ResetLayout, () => this.Helper.WriteConfig(this.config));
     }
 
-    private void ResetPositions()
+    private void ResetLayout()
     {
         var fresh = new ModConfig();
         (this.config.ButtonX, this.config.ButtonY) = (fresh.ButtonX, fresh.ButtonY);
         (this.config.DepositButtonX, this.config.DepositButtonY) = (fresh.DepositButtonX, fresh.DepositButtonY);
         (this.config.ListButtonX, this.config.ListButtonY) = (fresh.ListButtonX, fresh.ListButtonY);
+        (this.config.ButtonSize, this.config.ButtonOpacity) = (fresh.ButtonSize, fresh.ButtonOpacity);
+        (this.config.DepositButtonSize, this.config.DepositButtonOpacity) = (fresh.DepositButtonSize, fresh.DepositButtonOpacity);
+        (this.config.ListButtonSize, this.config.ListButtonOpacity) = (fresh.ListButtonSize, fresh.ListButtonOpacity);
     }
 
     /// <summary>Draw the "Edit" button in Generic Mod Config Menu. Taps on it are handled in <see cref="OnTap"/>.</summary>
     private void DrawEditOption(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Vector2 position)
     {
-        string text = Context.IsWorldReady ? "Edit" : "Load a save first";
+        string text = Context.IsWorldReady ? "Arrange" : "Load a save first";
         Vector2 size = Game1.smallFont.MeasureString(text);
         var area = new Rectangle((int)position.X, (int)position.Y, Math.Max(160, (int)size.X + 40), 60);
         Ui.GameBox(b, area);
@@ -361,7 +370,7 @@ public class ModEntry : Mod
             ?? entries.FirstOrDefault();
 
         if (entry == null)
-            Game1.showRedMessage("Nothing to open yet.");
+            Game1.showRedMessage("No storage yet. Craft a chest to start.");
         else
             this.Open(entry);
     }
@@ -375,7 +384,7 @@ public class ModEntry : Mod
     {
         if (entry.InUse())
         {
-            Game1.showRedMessage("Another player is using that.");
+            Game1.showRedMessage("A friend has that one open.");
             return;
         }
 
@@ -396,18 +405,19 @@ public class ModEntry : Mod
         menu.Register(this.ModManifest,
             reset: () => this.config = new ModConfig { ConfigVersion = CurrentConfigVersion },
             save: () => this.Helper.WriteConfig(this.config));
-        menu.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v, () => "Open chest key");
-        menu.AddKeybind(this.ModManifest, () => this.config.DepositKey, v => this.config.DepositKey = v, () => "Quick deposit key");
-        menu.AddTextOption(this.ModManifest, () => this.config.DepositReach, v => this.config.DepositReach = v, () => "Quick deposit into chests",
+        menu.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v, () => "Open storage key");
+        menu.AddKeybind(this.ModManifest, () => this.config.DepositKey, v => this.config.DepositKey = v, () => "Quick Stash key");
+        menu.AddTextOption(this.ModManifest, () => this.config.DepositReach, v => this.config.DepositReach = v, () => "Stash into",
             allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });
-        menu.AddBoolOption(this.ModManifest, () => this.config.DepositAnyQuality, v => this.config.DepositAnyQuality = v, () => "Deposit any quality together",
-            () => "Gold parsnips may go to the chest with normal parsnips.");
-        menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Never deposit the first row",
-            () => "Keeps your toolbar items (first 12 slots).");
+        menu.AddBoolOption(this.ModManifest, () => this.config.DepositAnyQuality, v => this.config.DepositAnyQuality = v, () => "Mix qualities",
+            () => "Gold parsnips can join the chest with regular ones.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Keep my toolbar",
+            () => "Quick Stash leaves your first 12 slots alone.");
         this.AddEditButton();
-        menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Quick deposit icon on game screen",
-            () => "The orange Junimo.");
-        menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Chest icon on game screen");
+        menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Show Quick Stash button",
+            () => "The Junimo with a chest. Tap it to stash.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Show storage button",
+            () => "A chest on your game screen which opens everything you own.");
     }
 
     private void AddEditButton()
@@ -417,15 +427,15 @@ public class ModEntry : Mod
             var menu = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuDrawApi>("spacechase0.GenericModConfigMenu");
             if (menu == null)
             {
-                this.Monitor.Log("This Generic Mod Config Menu can't show the \"Move buttons\" button.", LogLevel.Warn);
+                this.Monitor.Log("This Generic Mod Config Menu can't show the \"Button layout\" button.", LogLevel.Warn);
                 return;
             }
-            menu.AddComplexOption(this.ModManifest, () => "Move buttons", this.DrawEditOption,
-                tooltip: () => "Drag the buttons where you want them. Save any other changes first.", height: () => 72);
+            menu.AddComplexOption(this.ModManifest, () => "Button layout", this.DrawEditOption,
+                tooltip: () => "Move, resize and fade the buttons. Save other changes first.", height: () => 72);
         }
         catch (Exception ex)
         {
-            this.Monitor.Log("Couldn't add the \"Move buttons\" button: " + ex, LogLevel.Warn);
+            this.Monitor.Log("Couldn't add the \"Button layout\" button: " + ex, LogLevel.Warn);
         }
     }
 }
