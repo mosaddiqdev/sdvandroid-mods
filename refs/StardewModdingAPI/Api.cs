@@ -135,6 +135,7 @@ namespace StardewModdingAPI.Events
     public interface IGameLoopEvents
     {
         event EventHandler<GameLaunchedEventArgs> GameLaunched;
+        event EventHandler<DayStartedEventArgs> DayStarted;
         event EventHandler<UpdateTickingEventArgs> UpdateTicking;
         event EventHandler<UpdateTickedEventArgs> UpdateTicked;
         event EventHandler<ReturnedToTitleEventArgs> ReturnedToTitle;
@@ -163,6 +164,7 @@ namespace StardewModdingAPI.Events
         public StardewValley.Menus.IClickableMenu? OldMenu => throw null!;
         public StardewValley.Menus.IClickableMenu? NewMenu => throw null!;
     }
+    public class DayStartedEventArgs : EventArgs { }
     public class GameLaunchedEventArgs : EventArgs { }
     public class UpdateTickingEventArgs : EventArgs { }
     public class UpdateTickedEventArgs : EventArgs { }

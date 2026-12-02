@@ -90,3 +90,9 @@ jobs:
           path: dist/PierreCabbage.zip
           archive: false
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/MorningMeal.zip
+          archive: false
+          if-no-files-found: error
