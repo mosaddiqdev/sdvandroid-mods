@@ -41,10 +41,13 @@ internal sealed class Layer
         new()
         {
             Name = "Scarecrows", Colour = new Color(240, 170, 30), IsOn = c => c.Scarecrows, Set = (c, v) => c.Scarecrows = v,
-            Help = "Crops this close to a scarecrow are safe from crows (a deluxe scarecrow reaches further).",
+            Help = "Crops this close to a scarecrow are safe from crows (a deluxe scarecrow reaches further). Shown on the main farm only, as crows come nowhere else.",
             Tiles = location =>
             {
                 var tiles = new HashSet<Point>();
+                // the game only sends crows to the main farm, so a scarecrow anywhere else does nothing
+                if (location is not Farm)
+                    return tiles;
                 foreach (var pair in location.Objects.Pairs)
                 {
                     if (!pair.Value.IsScarecrow())
