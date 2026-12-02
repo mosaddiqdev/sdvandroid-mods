@@ -129,6 +129,7 @@ namespace StardewModdingAPI.Events
     {
         event EventHandler<RenderedActiveMenuEventArgs> RenderedActiveMenu;
         event EventHandler<RenderedHudEventArgs> RenderedHud;
+        event EventHandler<RenderedWorldEventArgs> RenderedWorld;
         event EventHandler<MenuChangedEventArgs> MenuChanged;
     }
 
@@ -158,6 +159,7 @@ namespace StardewModdingAPI.Events
     }
 
     public class RenderedActiveMenuEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
+    public class RenderedWorldEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
     public class RenderedHudEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
     public class MenuChangedEventArgs : EventArgs
     {

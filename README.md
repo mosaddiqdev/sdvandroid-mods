@@ -9,6 +9,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/EasyTouch` | Easy Touch | Tap for item details, split stacks, double tap to move, +/- amount buttons, 12 slot toolbar |
 | `mods/ScytheHarvest` | Scythe Harvest | One scythe swing harvests all ripe crops it reaches; pick a crop while holding seeds to replant |
 | `mods/MorningMeal` | Morning Meal | Foods you pick move from your fridge into your bag every morning |
+| `mods/PathGuide` | Path Guide | A key shows the tiles villagers walk on, so you know where not to place things |
 | `mods/PierreCabbage` | Pierre's Red Cabbage | Pierre sells Red Cabbage and its seeds all year |
 | `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
 | `mods/FarmDiary` | Farm Diary | A daily or weekly picture of your whole farm |
@@ -23,7 +24,7 @@ One-time setup, so the workflow can read the private `smapi-deps` repo:
    Name `DEPS_TOKEN`, value = the token. Never put the token in a file or a chat.
 4. Actions tab > Build mods > Run workflow.
 
-When the run is green, download `ChestPocket.zip`, `CustomKeys.zip`, `EasyTouch.zip`, `FairKiln.zip`, `FarmDiary.zip`, `MorningMeal.zip` or `ScytheHarvest.zip` from the bottom of the run page and
+When the run is green, download `ChestPocket.zip`, `CustomKeys.zip`, `EasyTouch.zip`, `FairKiln.zip`, `FarmDiary.zip`, `MorningMeal.zip`, `PathGuide.zip` or `ScytheHarvest.zip` from the bottom of the run page and
 install it with the SMAPI launcher on your phone.
 
 ## Build on your PC (optional, needs .NET 9 SDK)

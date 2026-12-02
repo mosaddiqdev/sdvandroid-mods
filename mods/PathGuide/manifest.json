@@ -1,0 +1,12 @@
+{
+  "Name": "Path Guide",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Press a key to see the tiles villagers walk on today, so you know where not to place things.",
+  "UniqueID": "You.PathGuide",
+  "EntryDll": "PathGuide.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

@@ -96,3 +96,9 @@ jobs:
           path: dist/MorningMeal.zip
           archive: false
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/PathGuide.zip
+          archive: false
+          if-no-files-found: error
