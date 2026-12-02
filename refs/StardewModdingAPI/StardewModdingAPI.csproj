@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CoreInterfaces\CoreInterfaces.csproj" />
+    <Reference Include="StardewValley" HintPath="$(GameDllPath)\StardewValley.dll" Private="false" />
     <Reference Include="MonoGame.Framework" HintPath="$(GameDllPath)\MonoGame.Framework.dll" Private="false" />
   </ItemGroup>
 </Project>

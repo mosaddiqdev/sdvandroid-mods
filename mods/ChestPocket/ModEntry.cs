@@ -23,6 +23,8 @@ public class ModConfig
     public bool DepositAnyQuality { get; set; } = true;
     public bool DepositKeepToolbar { get; set; }
     public bool DepositKeepHeld { get; set; }
+    public bool CraftFromChests { get; set; } = true;
+    public string CraftReach { get; set; } = Deposit.ReachHere;
     public bool ShowDepositButton { get; set; } = true; // the Junimo on the game screen
     public int DepositButtonX { get; set; } = 45;       // percent of screen
     public int DepositButtonY { get; set; } = 2;
@@ -75,6 +77,7 @@ public class ModEntry : Mod
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
         helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
         helper.Events.Display.RenderedHud += this.OnRenderedHud;
+        helper.Events.Display.MenuChanged += (_, e) => CraftFromChests.OnMenuChanged(e.NewMenu, this.config, this.Monitor);
     }
 
     /*********
@@ -145,7 +148,8 @@ public class ModEntry : Mod
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
     {
-        if (HudFree)
+        // same rule as the game's toolbar, so the icons fade in and out with it
+        if (Context.IsWorldReady && Game1.activeClickableMenu == null && !Scene.HudHidden)
             this.DrawScreenIcons(e.SpriteBatch);
     }
 
@@ -417,6 +421,11 @@ public class ModEntry : Mod
         this.AddEditButton();
         menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepHeld, v => this.config.DepositKeepHeld = v, () => "Keep what I'm holding",
             () => "Quick Stash leaves the selected item in your bag.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.CraftFromChests, v => this.config.CraftFromChests = v, () => "Craft from chests",
+            () => "Crafting and cooking use items from your chests and fridge, not only your bag.");
+        menu.AddTextOption(this.ModManifest, () => this.config.CraftReach, v => this.config.CraftReach = v, () => "Craft from",
+            () => "This place: chests in the room you are in. Everywhere: every chest you own.",
+            allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Show Quick Stash button",
             () => "The Junimo with a chest. Tap it to stash.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Show storage button",

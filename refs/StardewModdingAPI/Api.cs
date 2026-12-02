@@ -129,6 +129,7 @@ namespace StardewModdingAPI.Events
     {
         event EventHandler<RenderedActiveMenuEventArgs> RenderedActiveMenu;
         event EventHandler<RenderedHudEventArgs> RenderedHud;
+        event EventHandler<MenuChangedEventArgs> MenuChanged;
     }
 
     public interface IGameLoopEvents
@@ -157,6 +158,11 @@ namespace StardewModdingAPI.Events
 
     public class RenderedActiveMenuEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
     public class RenderedHudEventArgs : EventArgs { public SpriteBatch SpriteBatch => throw null!; }
+    public class MenuChangedEventArgs : EventArgs
+    {
+        public StardewValley.Menus.IClickableMenu? OldMenu => throw null!;
+        public StardewValley.Menus.IClickableMenu? NewMenu => throw null!;
+    }
     public class GameLaunchedEventArgs : EventArgs { }
     public class UpdateTickingEventArgs : EventArgs { }
     public class UpdateTickedEventArgs : EventArgs { }

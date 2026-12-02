@@ -23,6 +23,10 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
   screens ("In chests"). **Done** saves, **Reset** puts everything back. The toolbar stays on screen while you arrange;
   with Custom Keys 0.9.4 or later your keys do too.
 
+## Craft from chests
+
+Crafting and cooking use items from your chests and fridge as well as your bag. Turn it off in Generic Mod Config Menu ("Craft from chests"), or choose "Craft from": **This place** (chests in the room you are in) or **Everywhere**. Chests you hid, and chests another player has open, are skipped.
+
 ## Quick Stash
 Press **Q** (change it in Generic Mod Config Menu; on a phone, add the key with Custom Keys). Bag items move into
 chests which **already hold the same item**. You can also press it on the bag screen.
