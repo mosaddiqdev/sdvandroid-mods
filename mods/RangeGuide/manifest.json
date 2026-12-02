@@ -1,0 +1,12 @@
+{
+  "Name": "Range Guide",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Press a key to show how far sprinklers, scarecrows, bee houses and Junimo huts reach. Choose which ones in settings.",
+  "UniqueID": "You.RangeGuide",
+  "EntryDll": "RangeGuide.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
