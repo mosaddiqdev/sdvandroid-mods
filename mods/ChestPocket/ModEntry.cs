@@ -32,6 +32,7 @@ public class ModConfig
     public string ButtonOpens { get; set; } = OpenAs.List;     // what the storage button opens
     public string KeyOpens { get; set; } = OpenAs.LastChest;   // what the open key opens
     public bool CraftFromChests { get; set; } = true;
+    public bool ReplantAfterPicking { get; set; } = true;
     public string CraftReach { get; set; } = Deposit.ReachHere;
     public bool ShowDepositButton { get; set; } = true; // the Junimo on the game screen
     public bool ShowCraftButton { get; set; }           // the workbench on the game screen, off unless wanted
@@ -467,9 +468,12 @@ public class ModEntry : Mod
             () => "Gold parsnips can join the chest with regular ones.");
         menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepToolbar, v => this.config.DepositKeepToolbar = v, () => "Keep my toolbar",
             () => "Quick Stash leaves your first 12 slots alone.");
+        Replant.Start(this.ModManifest.UniqueID, this.Monitor, () => this.config.ReplantAfterPicking);
         this.AddEditButton();
         menu.AddBoolOption(this.ModManifest, () => this.config.DepositKeepHeld, v => this.config.DepositKeepHeld = v, () => "Keep what I'm holding",
             () => "Quick Stash leaves the selected item in your bag.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.ReplantAfterPicking, v => this.config.ReplantAfterPicking = v, () => "Replant after picking",
+            () => "Pick a crop by hand while holding seeds, and one seed is planted in its place.");
         menu.AddBoolOption(this.ModManifest, () => this.config.CraftFromChests, v => this.config.CraftFromChests = v, () => "Craft from chests",
             () => "Crafting and cooking use items from your chests and fridge, not only your bag.");
         menu.AddTextOption(this.ModManifest, () => this.config.CraftReach, v => this.config.CraftReach = v, () => "Craft from",

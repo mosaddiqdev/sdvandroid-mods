@@ -1,4 +1,4 @@
-# Chest Pocket 1.13.0
+# Chest Pocket 1.14.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -69,3 +69,11 @@ In single player, time stays still while the list or a storage screen is open. I
 with any chest. If something moves the clock anyway, the SMAPI log gets a warning starting "The clock moved while".
 
 Made for single player.
+
+## Replant after picking
+
+Pick a ripe crop by hand while holding seeds, and one seed is planted on the same soil. Ground soil only (not garden pots). Turn it off in Generic Mod Config Menu ("Replant after picking").
+
+## Farmhouse and fridges
+
+Your house has its own "Farmhouse" group in the list, with the fridge and any mini-fridges inside it.

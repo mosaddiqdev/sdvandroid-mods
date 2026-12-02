@@ -148,7 +148,7 @@ internal static class ChestIndex
 
         Utility.ForEachLocation(location =>
         {
-            string place = string.IsNullOrWhiteSpace(location.DisplayName) ? location.Name : location.DisplayName;
+            string place = PlaceName(location);
 
             // placed objects: chests, auto-grabbers, sprinkler attachments
             foreach (var pair in location.Objects.Pairs)
@@ -156,7 +156,8 @@ internal static class ChestIndex
                 SObject obj = pair.Value;
                 if (obj is Chest chest)
                 {
-                    if (!chest.playerChest.Value)
+                    // mini-fridges count even if the game doesn't mark them as player chests
+                    if (!chest.playerChest.Value && !(chest.bigCraftable.Value && chest.fridge.Value))
                         continue;
 
                     // every Junimo chest shares one inventory, so list it once
@@ -178,10 +179,10 @@ internal static class ChestIndex
             }
 
             // fridges
-            if (location is FarmHouse house && house.fridgePosition != Point.Zero)
-                found.Add(ForChest(house.fridge.Value, location, place, Unique(place, "Fridge"), colorPicker: false));
-            else if (location is IslandFarmHouse island && island.visited.Value)
-                found.Add(ForChest(island.fridge.Value, location, place, Unique(place, "Fridge"), colorPicker: false));
+            if (location is FarmHouse house && house.GetFridge(true) is Chest houseFridge)
+                found.Add(ForChest(houseFridge, location, place, Unique(place, "Fridge"), colorPicker: false));
+            else if (location is IslandFarmHouse island && island.visited.Value && island.fridge.Value is Chest islandFridge)
+                found.Add(ForChest(islandFridge, location, place, Unique(place, "Fridge"), colorPicker: false));
 
             // dressers and other storage furniture
             foreach (var furniture in location.furniture)
@@ -211,6 +212,18 @@ internal static class ChestIndex
             .ThenBy(p => p.Group, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>The place shown in the list; the player's house gets its own name instead of the Farm's.</summary>
+    private static string PlaceName(GameLocation location)
+    {
+        if (location is Cabin)
+            return "Cabin";
+        if (location is FarmHouse)
+            return "Farmhouse";
+        if (location is IslandFarmHouse)
+            return "Island Farmhouse";
+        return string.IsNullOrWhiteSpace(location.DisplayName) ? location.Name : location.DisplayName;
     }
 
     private static ChestEntry ForChest(Chest chest, GameLocation location, string place, string name, bool colorPicker)
