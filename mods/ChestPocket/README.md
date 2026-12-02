@@ -1,4 +1,4 @@
-# Chest Pocket 1.14.0
+# Chest Pocket 1.15.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.

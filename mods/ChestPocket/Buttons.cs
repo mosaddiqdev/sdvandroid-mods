@@ -11,9 +11,14 @@ internal static class Buttons
 {
     private const int Pixel = 4;   // one pixel of the game's art on screen
 
-    private static readonly Color Outline = new(133, 54, 5);
-    private static readonly Color Rim = new(220, 123, 5);
-    private static readonly Color Face = new(255, 203, 123);   // the game's panel colour
+    // read from the game's own journal and menu buttons
+    private static readonly Color Outline = new(132, 54, 5);
+    private static readonly Color Highlight = new(247, 184, 9);
+    private static readonly Color Face = new(220, 123, 6);
+    private static readonly Color Side = new(138, 65, 10);
+    private static readonly Color Lip = new(178, 79, 0);
+    private static readonly Color LipDark = new(155, 74, 27);
+    private static readonly Color Shadow = new(91, 43, 41);
     private static readonly Color JunimoGreen = new(124, 214, 64);
 
     private static readonly Dictionary<(Texture2D, Rectangle), Rectangle> trimmed = new();
@@ -25,16 +30,16 @@ internal static class Buttons
         Tile(b, r, opacity);
         var (texture, source) = ChestSprite();
         // whole steps look crispest, but on a small button that would leave the chest tiny
-        float fit = (r.Height - Pixel * 4) / (float)source.Height;
+        float fit = (r.Height - Pixel * 7) / (float)source.Height;
         float scale = fit >= 2 ? MathF.Floor(fit) : fit;
-        Sprite(b, texture, source, r.Center.X, r.Center.Y - (int)(source.Height * scale) / 2, scale, Color.White * opacity);
+        Sprite(b, texture, source, r.Center.X, r.Center.Y - Pixel - (int)(source.Height * scale) / 2, scale, Color.White * opacity);
     }
 
     /// <summary>The quick stash button: a Junimo holding a chest over its head.</summary>
     public static void Stash(SpriteBatch b, Rectangle r, float opacity)
     {
         Tile(b, r, opacity);
-        var inner = new Rectangle(r.X + 6, r.Y + 6, r.Width - 12, r.Height - 12);
+        var inner = new Rectangle(r.X + Pixel * 3, r.Y + Pixel * 3, r.Width - Pixel * 6, r.Height - Pixel * 6 - Pixel);
 
         junimo ??= Game1.content.Load<Texture2D>("Characters\\Junimo");
         // frame 44 of the sheet (8 frames of 16x16 per row) is the first of the carrying animation
@@ -50,37 +55,44 @@ internal static class Buttons
     /// <summary>The craft button: a workbench on a tile which is the game's frame colour all the way through.</summary>
     public static void Craft(SpriteBatch b, Rectangle r, float opacity)
     {
-        Tile(b, r, opacity, solid: true);
+        Tile(b, r, opacity);
         var (texture, source) = WorkbenchSprite();
-        float fit = (r.Height - Pixel * 4) / (float)source.Height;
+        float fit = (r.Height - Pixel * 7) / (float)source.Height;
         float scale = fit >= 2 ? MathF.Floor(fit) : fit;
-        Sprite(b, texture, source, r.Center.X, r.Center.Y - (int)(source.Height * scale) / 2, scale, Color.White * opacity);
+        Sprite(b, texture, source, r.Center.X, r.Center.Y - Pixel - (int)(source.Height * scale) / 2, scale, Color.White * opacity);
     }
 
-    /// <summary>A tile with its corners rounded by one art pixel. No layer overlaps another, so it fades evenly.</summary>
-    /// <param name="solid">Fill the inside with the frame colour instead of parchment.</param>
-    private static void Tile(SpriteBatch b, Rectangle r, float opacity, bool solid = false)
+    /// <summary>
+    /// The game's own HUD button (the journal and menu buttons): an orange face with a yellow highlight on top,
+    /// a raised lip at the bottom and a dark shadow. Built from flat pieces which never overlap, so it fades evenly.
+    /// </summary>
+    private static void Tile(SpriteBatch b, Rectangle r, float opacity)
     {
-        void Fill(int x, int y, int width, int height, Color color) =>
-            b.Draw(Game1.staminaRect, new Rectangle(x, y, width, height), color * opacity);
+        int w = Math.Max(8, r.Width / Pixel), h = Math.Max(8, r.Height / Pixel);
+        int ox = r.X + (r.Width - w * Pixel) / 2, oy = r.Y + (r.Height - h * Pixel) / 2;
 
-        void Edges(Rectangle area, int skip, Color color)
-        {
-            Fill(area.X + skip, area.Y, area.Width - skip * 2, Pixel, color);
-            Fill(area.X + skip, area.Bottom - Pixel, area.Width - skip * 2, Pixel, color);
-            Fill(area.X, area.Y + skip, Pixel, area.Height - skip * 2, color);
-            Fill(area.Right - Pixel, area.Y + skip, Pixel, area.Height - skip * 2, color);
-        }
+        void Fill(int x, int y, int cols, int rows, Color color) =>
+            b.Draw(Game1.staminaRect, new Rectangle(ox + x * Pixel, oy + y * Pixel, cols * Pixel, rows * Pixel), color * opacity);
 
-        Edges(r, Pixel, Outline);
-        var second = new Rectangle(r.X + Pixel, r.Y + Pixel, r.Width - Pixel * 2, r.Height - Pixel * 2);
-        Edges(second, Pixel, Rim);
-        foreach (int x in new[] { second.X, second.Right - Pixel })
-        {
-            foreach (int y in new[] { second.Y, second.Bottom - Pixel })
-                Fill(x, y, Pixel, Pixel, solid ? Rim : Outline);   // a solid tile has no inner corner to shade
-        }
-        Fill(second.X + Pixel, second.Y + Pixel, second.Width - Pixel * 2, second.Height - Pixel * 2, solid ? Rim : Face);
+        int inner = w - 4;   // the width between the two outline columns
+        Fill(2, 0, inner, 1, Outline);                        // top edge
+        Fill(2, 1, inner, 1, Highlight);                      // the bright line under it
+        Fill(1, 1, 1, 1, Outline);
+        Fill(w - 2, 1, 1, 1, Outline);
+        Fill(1, 2, 1, 1, Highlight);                          // lit corners
+        Fill(w - 2, 2, 1, 1, Highlight);
+        Fill(1, 3, 1, h - 6, Side);                           // side edges
+        Fill(w - 2, 3, 1, h - 6, Side);
+        Fill(0, 3, 1, h - 6, Shadow);                         // shadow beside them
+        Fill(w - 1, 3, 1, h - 6, Shadow);
+        Fill(2, 2, inner, h - 5, Face);                       // the orange face
+        Fill(1, h - 3, 1, 1, Side);
+        Fill(w - 2, h - 3, 1, 1, Side);
+        Fill(2, h - 3, inner, 1, Lip);                        // raised lip
+        Fill(1, h - 2, 1, 1, Lip);
+        Fill(w - 2, h - 2, 1, 1, Lip);
+        Fill(2, h - 2, inner, 1, LipDark);
+        Fill(2, h - 1, inner, 1, Shadow);                     // drop shadow
     }
 
     private static (Texture2D, Rectangle) WorkbenchSprite()
