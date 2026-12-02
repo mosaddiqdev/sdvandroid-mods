@@ -17,6 +17,7 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 
 ## Screen buttons
 - **Quick Stash** (a Junimo holding a chest, shown by default): tap it to stash.
+- **Craft** (a workbench, off by default): tap it to open crafting. With "Craft from chests" on, your chests count too.
 - **Storage** (a chest, off by default): tap it for the storage list.
 - **To arrange them:** in Generic Mod Config Menu, tap **Arrange** next to "Button layout" (with your save loaded).
   Drag a button to move it; tap one to change its **Size** and **Opacity**. This includes the button shown on chest

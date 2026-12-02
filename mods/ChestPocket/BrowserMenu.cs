@@ -522,7 +522,7 @@ internal class BrowserMenu : IClickableMenu
         int x = this.sidebar.X + 6, y = this.panel.Y + Pad;
         Ui.Text(b, new Rectangle(x, y - 2, this.sidebar.Width, 34), "Storage", Theme.Text, bold: true, scale: 1.15f);
         Ui.Text(b, new Rectangle(x, y + 32, this.sidebar.Width, 26), this.Summary(), Theme.Muted, scale: 0.82f);
-        Ui.Fill(b, new Rectangle(this.sidebar.Right + Pad / 2 + 4, this.panel.Y + Pad, 3, this.panel.Height - Pad * 2), Theme.Border * 0.7f);
+        Ui.Fill(b, new Rectangle(this.sidebar.Right + Pad / 2 + 4, this.panel.Y + Pad, 4, this.panel.Height - Pad * 2), Theme.Border);
 
         // the search box
         bool searching = this.state.Search.Length > 0;

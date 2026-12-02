@@ -13,7 +13,7 @@ internal static class Buttons
 
     private static readonly Color Outline = new(133, 54, 5);
     private static readonly Color Rim = new(220, 123, 5);
-    private static readonly Color Face = new(255, 210, 132);
+    private static readonly Color Face = new(255, 203, 123);   // the game's panel colour
     private static readonly Color JunimoGreen = new(124, 214, 64);
 
     private static readonly Dictionary<(Texture2D, Rectangle), Rectangle> trimmed = new();
@@ -47,8 +47,19 @@ internal static class Buttons
         Sprite(b, texture, chest, inner.Center.X, inner.Y, chestScale, Color.White * opacity);
     }
 
+    /// <summary>The craft button: a workbench on a tile which is the game's frame colour all the way through.</summary>
+    public static void Craft(SpriteBatch b, Rectangle r, float opacity)
+    {
+        Tile(b, r, opacity, solid: true);
+        var (texture, source) = WorkbenchSprite();
+        float fit = (r.Height - Pixel * 4) / (float)source.Height;
+        float scale = fit >= 2 ? MathF.Floor(fit) : fit;
+        Sprite(b, texture, source, r.Center.X, r.Center.Y - (int)(source.Height * scale) / 2, scale, Color.White * opacity);
+    }
+
     /// <summary>A tile with its corners rounded by one art pixel. No layer overlaps another, so it fades evenly.</summary>
-    private static void Tile(SpriteBatch b, Rectangle r, float opacity)
+    /// <param name="solid">Fill the inside with the frame colour instead of parchment.</param>
+    private static void Tile(SpriteBatch b, Rectangle r, float opacity, bool solid = false)
     {
         void Fill(int x, int y, int width, int height, Color color) =>
             b.Draw(Game1.staminaRect, new Rectangle(x, y, width, height), color * opacity);
@@ -67,9 +78,18 @@ internal static class Buttons
         foreach (int x in new[] { second.X, second.Right - Pixel })
         {
             foreach (int y in new[] { second.Y, second.Bottom - Pixel })
-                Fill(x, y, Pixel, Pixel, Outline);
+                Fill(x, y, Pixel, Pixel, solid ? Rim : Outline);   // a solid tile has no inner corner to shade
         }
-        Fill(second.X + Pixel, second.Y + Pixel, second.Width - Pixel * 2, second.Height - Pixel * 2, Face);
+        Fill(second.X + Pixel, second.Y + Pixel, second.Width - Pixel * 2, second.Height - Pixel * 2, solid ? Rim : Face);
+    }
+
+    private static (Texture2D, Rectangle) WorkbenchSprite()
+    {
+        var data = ItemRegistry.GetData("(BC)208");   // the game's workbench
+        if (data == null || data.IsErrorItem)
+            return ChestSprite();
+        Texture2D texture = data.GetTexture();
+        return (texture, Trim(texture, data.GetSourceRect()));
     }
 
     private static (Texture2D, Rectangle) ChestSprite()

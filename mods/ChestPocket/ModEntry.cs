@@ -26,6 +26,11 @@ public class ModConfig
     public bool CraftFromChests { get; set; } = true;
     public string CraftReach { get; set; } = Deposit.ReachHere;
     public bool ShowDepositButton { get; set; } = true; // the Junimo on the game screen
+    public bool ShowCraftButton { get; set; }           // the workbench on the game screen, off unless wanted
+    public int CraftButtonX { get; set; } = 54;         // percent of screen
+    public int CraftButtonY { get; set; } = 2;
+    public int CraftButtonSize { get; set; } = 100;
+    public int CraftButtonOpacity { get; set; } = 100;
     public int DepositButtonX { get; set; } = 45;       // percent of screen
     public int DepositButtonY { get; set; } = 2;
     public int ListButtonX { get; set; } = -1;          // the button on chest screens; -1 = below the close button
@@ -124,6 +129,7 @@ public class ModEntry : Mod
     }
 
     private Rectangle ChestIconArea() => ScreenArea(this.config.ButtonX, this.config.ButtonY, this.config.ButtonSize);
+    private Rectangle CraftIconArea() => ScreenArea(this.config.CraftButtonX, this.config.CraftButtonY, this.config.CraftButtonSize);
     private Rectangle DepositIconArea() => ScreenArea(this.config.DepositButtonX, this.config.DepositButtonY, this.config.DepositButtonSize);
 
     private static bool HudFree => Context.IsPlayerFree && Game1.activeClickableMenu == null && !Scene.Busy;
@@ -139,6 +145,9 @@ public class ModEntry : Mod
 
     private void DrawDepositButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area) =>
         Buttons.Stash(b, area, this.config.DepositButtonOpacity / 100f);
+
+    private void DrawCraftButton(Microsoft.Xna.Framework.Graphics.SpriteBatch b, Rectangle area) =>
+        Buttons.Craft(b, area, this.config.CraftButtonOpacity / 100f);
 
     private void OnRenderedActiveMenu(object? sender, RenderedActiveMenuEventArgs e)
     {
@@ -159,6 +168,8 @@ public class ModEntry : Mod
             this.DrawChestButton(b, this.ChestIconArea());
         if (this.config.ShowDepositButton)
             this.DrawDepositButton(b, this.DepositIconArea());
+        if (this.config.ShowCraftButton)
+            this.DrawCraftButton(b, this.CraftIconArea());
     }
 
     /*********
@@ -276,6 +287,15 @@ public class ModEntry : Mod
             if (!Game1.player.UsingTool && !Game1.player.isEating)
                 Deposit.Run(this.config, this.Monitor);
         }
+        else if (this.config.ShowCraftButton && this.CraftIconArea().Contains(p))
+        {
+            this.Helper.Input.Suppress(e.Button);   // don't also walk or use a tool
+            if (!Game1.player.UsingTool && !Game1.player.isEating)
+            {
+                Game1.playSound("bigSelect");
+                Game1.activeClickableMenu = new GameMenu(GameMenu.craftingTab, -1);   // chests are added when it opens
+            }
+        }
         else if (this.config.ShowScreenButton && this.ChestIconArea().Contains(p))
         {
             this.Helper.Input.Suppress(e.Button);
@@ -305,7 +325,11 @@ public class ModEntry : Mod
             new("Quick Stash" + Hidden(c.ShowDepositButton), this.DepositIconArea, this.DrawDepositButton,
                 (x, y) => (this.config.DepositButtonX, this.config.DepositButtonY) = (x, y),
                 () => this.config.DepositButtonSize, v => this.config.DepositButtonSize = v,
-                () => this.config.DepositButtonOpacity, v => this.config.DepositButtonOpacity = v)
+                () => this.config.DepositButtonOpacity, v => this.config.DepositButtonOpacity = v),
+            new("Craft" + Hidden(c.ShowCraftButton), this.CraftIconArea, this.DrawCraftButton,
+                (x, y) => (this.config.CraftButtonX, this.config.CraftButtonY) = (x, y),
+                () => this.config.CraftButtonSize, v => this.config.CraftButtonSize = v,
+                () => this.config.CraftButtonOpacity, v => this.config.CraftButtonOpacity = v)
         };
 
         Game1.playSound("bigSelect");
@@ -318,6 +342,8 @@ public class ModEntry : Mod
         (this.config.ButtonX, this.config.ButtonY) = (fresh.ButtonX, fresh.ButtonY);
         (this.config.DepositButtonX, this.config.DepositButtonY) = (fresh.DepositButtonX, fresh.DepositButtonY);
         (this.config.ListButtonX, this.config.ListButtonY) = (fresh.ListButtonX, fresh.ListButtonY);
+        (this.config.CraftButtonX, this.config.CraftButtonY) = (fresh.CraftButtonX, fresh.CraftButtonY);
+        (this.config.CraftButtonSize, this.config.CraftButtonOpacity) = (fresh.CraftButtonSize, fresh.CraftButtonOpacity);
         (this.config.ButtonSize, this.config.ButtonOpacity) = (fresh.ButtonSize, fresh.ButtonOpacity);
         (this.config.DepositButtonSize, this.config.DepositButtonOpacity) = (fresh.DepositButtonSize, fresh.DepositButtonOpacity);
         (this.config.ListButtonSize, this.config.ListButtonOpacity) = (fresh.ListButtonSize, fresh.ListButtonOpacity);
@@ -428,6 +454,8 @@ public class ModEntry : Mod
             allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Show Quick Stash button",
             () => "The Junimo with a chest. Tap it to stash.");
+        menu.AddBoolOption(this.ModManifest, () => this.config.ShowCraftButton, v => this.config.ShowCraftButton = v, () => "Show craft button",
+            () => "A workbench on your game screen which opens crafting.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowScreenButton, v => this.config.ShowScreenButton = v, () => "Show storage button",
             () => "A chest on your game screen which opens everything you own.");
     }

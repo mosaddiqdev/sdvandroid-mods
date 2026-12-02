@@ -8,17 +8,21 @@ using StardewValley.Objects;
 
 namespace ChestPocket;
 
-/// <summary>The colours of the mod's own screens: the game's wood and parchment, in a few steady steps.</summary>
+/// <summary>
+/// The colours of the mod's own screens, taken from the game's player menu (the Skills tab): parchment panels, a darker
+/// section shade, brown slots and the thin lines between them.
+/// </summary>
 internal static class Theme
 {
-    public static readonly Color Surface = new(255, 231, 175);    // rows and cards
-    public static readonly Color Raised = new(245, 196, 120);     // tiles, slots, buttons
-    public static readonly Color Border = new(196, 132, 66);
-    public static readonly Color Selected = new(255, 196, 76);
-    public static readonly Color Accent = new(165, 72, 8);
+    public static readonly Color Surface = new(238, 172, 104);    // rows and cards (the game's darker section shade)
+    public static readonly Color Raised = new(201, 126, 31);      // tiles, slots (the game's skill-bar slots)
+    public static readonly Color Border = new(214, 143, 84);      // the game's thin line between sections
+    public static readonly Color SlotEdge = new(139, 84, 28);     // the edge of a slot
+    public static readonly Color Selected = new(255, 224, 150);
+    public static readonly Color Accent = new(177, 78, 5);        // the game's wooden frame
     public static readonly Color Text = new(86, 22, 12);          // the game's text colour
-    public static readonly Color Muted = new(128, 66, 34);
-    public static readonly Color Faint = new(164, 108, 66);
+    public static readonly Color Muted = new(110, 52, 24);
+    public static readonly Color Faint = new(139, 84, 28);
     public static readonly Color Gold = new(255, 214, 40);
     public static readonly Color Danger = new(176, 36, 24);
 
@@ -51,13 +55,14 @@ internal static class Ui
     /// <summary>A stepped surface with a border.</summary>
     public static void Card(SpriteBatch b, Rectangle r, Color fill, Color? border = null)
     {
-        Round(b, r, border ?? Theme.Border);
-        Round(b, new Rectangle(r.X + 3, r.Y + 3, r.Width - 6, r.Height - 6), fill);
+        // slots get the game's dark slot edge; everything else the thin section line
+        Round(b, r, border ?? (fill == Theme.Raised ? Theme.SlotEdge : Theme.Border));
+        Round(b, new Rectangle(r.X + Pixel, r.Y + Pixel, r.Width - Pixel * 2, r.Height - Pixel * 2), fill);
     }
 
     public static void Button(SpriteBatch b, Rectangle r, string label, bool primary = false, Color? text = null)
     {
-        Card(b, r, primary ? Theme.Selected : Theme.Raised, primary ? Theme.Accent : Theme.Border);
+        Card(b, r, primary ? Theme.Selected : Theme.Surface, primary ? Theme.Accent : Theme.Border);
         Text(b, new Rectangle(r.X + 10, r.Y, r.Width - 20, r.Height), label, text ?? Theme.Text, bold: true, center: true);
     }
 
