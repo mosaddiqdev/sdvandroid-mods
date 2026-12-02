@@ -146,8 +146,9 @@ internal static class Ui
     }
 
     // outer ring first, fill last; colours picked to match the game's wood and parchment
-    private static readonly Color[] Parchment = { new(91, 43, 42), new(220, 123, 5), new(255, 210, 132) };
-    private static readonly Color[] Wood = { new(91, 43, 42), new(177, 78, 5), new(220, 123, 5), new(91, 43, 42), new(255, 210, 132) };
+    // the same colours as Chest Pocket's buttons, taken from the game's player menu
+    private static readonly Color[] Parchment = { new(133, 54, 5), new(220, 123, 5), new(255, 203, 123) };
+    private static readonly Color[] Wood = { new(91, 43, 42), new(177, 78, 5), new(220, 123, 5), new(133, 54, 5), new(255, 203, 123) };
     private static readonly Color[] Active = { new(91, 43, 42), new(220, 123, 5), new(255, 190, 40) };
 
     /// <summary>Draw a flat pixel-art squircle: rings with a one-pixel stepped corner, then the fill.</summary>

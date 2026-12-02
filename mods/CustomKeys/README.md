@@ -1,8 +1,9 @@
-# Custom Keys (v0.9.4, untested in game)
+# Custom Keys (v0.9.5, untested in game)
 
 Build: see the repository README.
 
 ## Use
+- Keys and buttons fade in and out with the game's toolbar, and hide during cutscenes and festivals.
 - Load a save, tap the keyboard icon (top of screen).
 - Hide or show that icon in Generic Mod Config Menu (optional), or set ShowEditButton in config.json.
 - Add key: pick from tabs. Tap a key to select it, drag to move it.

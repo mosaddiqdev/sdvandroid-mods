@@ -11,6 +11,12 @@ using SObject = StardewValley.Object;
 
 namespace ChestPocket;
 
+internal static class OpenAs
+{
+    public const string List = "List of chests";
+    public const string LastChest = "Last chest used";
+}
+
 public class ModConfig
 {
     public SButton OpenKey { get; set; } = SButton.P;
@@ -23,6 +29,8 @@ public class ModConfig
     public bool DepositAnyQuality { get; set; } = true;
     public bool DepositKeepToolbar { get; set; }
     public bool DepositKeepHeld { get; set; }
+    public string ButtonOpens { get; set; } = OpenAs.List;     // what the storage button opens
+    public string KeyOpens { get; set; } = OpenAs.LastChest;   // what the open key opens
     public bool CraftFromChests { get; set; } = true;
     public string CraftReach { get; set; } = Deposit.ReachHere;
     public bool ShowDepositButton { get; set; } = true; // the Junimo on the game screen
@@ -300,7 +308,7 @@ public class ModEntry : Mod
         {
             this.Helper.Input.Suppress(e.Button);
             Game1.playSound("bigSelect");
-            this.OpenList();
+            this.OpenFor(this.config.ButtonOpens);
         }
     }
 
@@ -378,13 +386,13 @@ public class ModEntry : Mod
         else if (menu == null && Context.IsPlayerFree && !Scene.Busy && !Game1.player.UsingTool && !Game1.player.isEating)
         {
             this.Helper.Input.Suppress(button);
-            this.OpenDefaultChest();
+            this.OpenFor(this.config.KeyOpens);
         }
         else if (menu is GameMenu gameMenu && gameMenu.GetCurrentPage() is InventoryPage page && page.readyToClose())
         {
             this.Helper.Input.Suppress(button);
             menu.exitThisMenu(false);
-            this.OpenDefaultChest();
+            this.OpenFor(this.config.KeyOpens);
         }
     }
 
@@ -406,9 +414,18 @@ public class ModEntry : Mod
             this.Open(entry);
     }
 
+    private void OpenFor(string choice)
+    {
+        if (choice == OpenAs.List)
+            this.OpenList();
+        else
+            this.OpenDefaultChest();
+    }
+
     private void OpenList()
     {
-        Game1.activeClickableMenu = new BrowserMenu(this.state, this.Open, () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft));
+        Game1.activeClickableMenu = new BrowserMenu(this.state, this.Open,
+            () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft), this.lastUsed);
     }
 
     private void Open(ChestEntry entry)
@@ -437,6 +454,12 @@ public class ModEntry : Mod
             reset: () => this.config = new ModConfig { ConfigVersion = CurrentConfigVersion },
             save: () => this.Helper.WriteConfig(this.config));
         menu.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v, () => "Open storage key");
+        menu.AddTextOption(this.ModManifest, () => this.config.KeyOpens, v => this.config.KeyOpens = v, () => "Open key shows",
+            () => "Last chest used opens it straight away. List of chests lets you pick one.",
+            allowedValues: new[] { OpenAs.LastChest, OpenAs.List });
+        menu.AddTextOption(this.ModManifest, () => this.config.ButtonOpens, v => this.config.ButtonOpens = v, () => "Storage button shows",
+            () => "List of chests lets you pick one. Last chest used opens it straight away.",
+            allowedValues: new[] { OpenAs.List, OpenAs.LastChest });
         menu.AddKeybind(this.ModManifest, () => this.config.DepositKey, v => this.config.DepositKey = v, () => "Quick Stash key");
         menu.AddTextOption(this.ModManifest, () => this.config.DepositReach, v => this.config.DepositReach = v, () => "Stash into",
             allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });

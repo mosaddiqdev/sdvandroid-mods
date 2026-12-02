@@ -21,6 +21,11 @@ public class ModEntry : Mod
     private bool OnKeyScreen => !Scene.Busy && !Arranging && (Context.IsPlayerFree && Game1.activeClickableMenu == null
         || this.config.ShowKeysInMenus && Game1.activeClickableMenu is not (null or EditorMenu));
 
+    /// <summary>Whether keys are drawn. Same rule as the game's toolbar, so they fade in and out with it; taps use <see cref="OnKeyScreen"/>.</summary>
+    private bool DrawKeyScreen => Context.IsWorldReady && !Scene.HudHidden && !Arranging
+        && (Game1.activeClickableMenu == null
+            || this.config.ShowKeysInMenus && Game1.activeClickableMenu is not EditorMenu);
+
     /// <summary>Another mod is arranging its buttons: keys are shown so it can avoid them, but they don't respond.</summary>
     private static bool Arranging => Game1.activeClickableMenu?.GetType().FullName == "ChestPocket.LayoutMenu";
 
@@ -84,7 +89,7 @@ public class ModEntry : Mod
     private void Draw(SpriteBatch b)
     {
         bool arranging = Arranging;
-        if (!this.OnKeyScreen && !arranging)
+        if (!this.DrawKeyScreen && !(arranging && Context.IsWorldReady && !Scene.HudHidden))
             return;
 
         if (!this.KeysHidden)
@@ -96,7 +101,7 @@ public class ModEntry : Mod
         if (this.config.ShowHideButton)
             Ui.HideButton(b, this.config.HideButton, this.keysHidden, this.config.HideButton.Opacity);
 
-        if (this.config.ShowEditButton && (Context.IsPlayerFree || arranging))
+        if (this.config.ShowEditButton && (Game1.activeClickableMenu == null || arranging))
             Ui.KeyboardButton(b, this.config.EditButton, this.config.EditButton.Opacity);
     }
 

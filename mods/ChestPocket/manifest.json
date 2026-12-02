@@ -1,7 +1,7 @@
 {
   "Name": "Chest Pocket",
   "Author": "You",
-  "Version": "1.12.0",
+  "Version": "1.13.0",
   "Description": "All your storage in one tap, and a Junimo to stash your haul. Made for touch.",
   "UniqueID": "You.ChestPocket",
   "EntryDll": "ChestPocket.dll",

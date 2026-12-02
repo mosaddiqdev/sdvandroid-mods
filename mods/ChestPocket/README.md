@@ -1,10 +1,12 @@
-# Chest Pocket 1.10.1
+# Chest Pocket 1.13.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
 
 ## Use
 - Press **P** (change it in Generic Mod Config Menu). It opens the last one you used, or a chest nearby. Press again to close.
+  The screen storage button opens the list instead. Each can be switched in Generic Mod Config Menu
+  ("Open key shows" and "Storage button shows"). In the list, the chest you used last is the top row, highlighted.
   On a phone without a keyboard, add a P key with Custom Keys, or turn on the screen icon.
 - On a chest screen, tap the chest button below the close button to see everything.
 - Optional chest icon on the game screen: turn on "Show storage button" in Generic Mod Config Menu (off by default).

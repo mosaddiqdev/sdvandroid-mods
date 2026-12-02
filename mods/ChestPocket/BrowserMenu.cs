@@ -29,6 +29,7 @@ internal class BrowserMenu : IClickableMenu
     private readonly BrowserState state;
     private readonly Action<ChestEntry> open;
     private readonly Func<bool> fingerDown;
+    private readonly object? lastUsed;   // the storage used before this list was opened
     private readonly TouchScroll touch = new();
     private readonly List<(Rectangle Area, Action<SpriteBatch>? Draw, Action Tap)> buttons = new();
 
@@ -48,12 +49,13 @@ internal class BrowserMenu : IClickableMenu
     private Action<string>? apply;
     private string typed = "";
 
-    public BrowserMenu(BrowserState state, Action<ChestEntry> open, Func<bool> fingerDown)
+    public BrowserMenu(BrowserState state, Action<ChestEntry> open, Func<bool> fingerDown, object? lastUsed = null)
         : base(0, 0, UiView.Rect.Width, UiView.Rect.Height)
     {
         this.state = state;
         this.open = open;
         this.fingerDown = fingerDown;
+        this.lastUsed = lastUsed;
         this.Refresh();
     }
 
@@ -106,9 +108,16 @@ internal class BrowserMenu : IClickableMenu
                 .ToList();
         }
         else
-            this.shown = visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group)).ToList();
+        {
+            // the chest used last goes first, so "the same one again" is always the top row
+            this.shown = visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group))
+                .OrderByDescending(p => this.IsLast(p))
+                .ToList();
+        }
         this.Layout();
     }
+
+    private bool IsLast(ChestEntry chest) => this.lastUsed != null && chest.Key == this.lastUsed;
 
     /// <summary>The line under the title: how much there is, or how much a search found.</summary>
     private string Summary()
@@ -588,6 +597,8 @@ internal class BrowserMenu : IClickableMenu
             // a painted chest colours its row and the row's edge together
             if (chest.Tint() is Color paint)
                 Ui.Card(b, row, Theme.Mix(Theme.Surface, paint, 0.22f), Theme.Mix(paint, Theme.Text, 0.15f));
+            else if (this.IsLast(chest) && this.state.Search.Length == 0)
+                Ui.Card(b, row, Theme.Selected, Theme.Accent);   // the one used last
             else
                 Ui.Card(b, row, Theme.Surface);
 
