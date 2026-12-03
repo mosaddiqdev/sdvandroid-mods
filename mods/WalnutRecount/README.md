@@ -1,30 +1,30 @@
-# Walnut Recount 1.2.0
+# Walnut Tracker 2.0.0
 
-Fixes a wrong golden walnut count, such as "129/130" when you have found them all. It runs the game's own `/recountnuts`
-command, which can't be typed on a phone because there is no chat box in single player.
+Every golden walnut source in one list, with how many you have and a tick when it is done. Also fixes a wrong walnut count and can
+give free walnuts.
 
-## Use it
+## The tracker
 
-**Quickest:** tap the golden walnut button on the game screen. It appears once you have found a golden walnut, and shows the answer
-on screen. Move it, resize it or hide it in Generic Mod Config Menu.
+Tap the **list button** on the game screen (it shows once you have found a golden walnut), or set a key in Generic Mod Config Menu.
 
-**Or from the settings menu:**
+- Sources are grouped by area: Anywhere, East Island, West Island, North Island, Volcano, South Island.
+- Each row shows `found/total` and a tick box which fills in by itself when you have them all.
+- Tap a row with a small arrow (Gourmand frog, dig spots, hidden bushes, the dungeon...) to see each spot, found or not.
+- **Missing only** hides everything you have finished.
+- **Recount** fixes the game's own counter. If the counter and the list disagree, the screen tells you.
+- The list is read from the game's own record of what you have found (the same record Leo's parrot uses for its hints), so it
+  updates by itself, and in co-op it counts the whole team. It adds up to 130.
 
-1. Open Generic Mod Config Menu > Walnut Recount (in game, with your save loaded).
-2. Turn on **Recount golden walnuts now**, then save and close the menu.
-3. The game recounts and shows the answer on screen, for example "Golden walnuts found: 129 -> 130 of 130".
+Bushes and dig spots are named by their tile (for example "Bush at tile 104, 3") because that is how the game knows them.
 
-Also available: **Recount every morning**, and a **Recount key** (Custom Keys can press it).
+## The other buttons
 
-## Free walnuts (cheat)
+- **Tick button**: recount golden walnuts (the game's `/recountnuts`).
+- **Plus button**: gives free golden walnuts to spend (host only). A recount keeps them.
 
-Under the recount button is a second one with a plus. Each tap gives golden walnuts to spend at the parrots (10 by default;
-change it in Generic Mod Config Menu, or hide the button). Host only. A recount keeps them: it works the walnuts to spend out from the
-real count and then adds your free ones back.
+All three stack under each other; move, resize or hide them in Generic Mod Config Menu.
 
 ## Good to know
 
-- Only the host can recount in co-op.
-- It fixes the count when it is too low. If a walnut was never really found, it can't make one up. One player on the
-  Stardew forums found their last walnuts by reading Journal Scraps they had skipped (notes #4, #6 and #10); unread ones come back.
+- Only the host can recount or add walnuts in co-op.
 - Not tested on a phone yet.

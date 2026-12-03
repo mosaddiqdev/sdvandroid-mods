@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewValley;
+using StardewValley.Menus;
+
+namespace WalnutRecount;
+
+/// <summary>Every golden walnut source, how many you have, and a tick when it is done.</summary>
+internal class TrackerMenu : IClickableMenu
+{
+    private enum Kind { Area, Way, Part }
+
+    private sealed record Line(Kind Kind, string Text, string Detail, string Count, bool Done, string? WayKey, bool Expandable, bool Open);
+
+    private const int Margin = 8, Pad = 22, RowHeight = 60, Gap = 8, ButtonHeight = 52;
+
+    private readonly Action recount;
+    private readonly Func<bool> fingerDown;
+    private readonly TouchScroll touch = new();
+    private readonly HashSet<string> open = new();
+
+    private List<Way> ways = new();
+    private List<Line> lines = new();
+    private bool missingOnly, sawFingerDown;
+    private int firstRow, ticksSincePress, refreshIn;
+    private Rectangle panel, list;
+
+    public TrackerMenu(Action recount, Func<bool> fingerDown)
+        : base(0, 0, UiView.Rect.Width, UiView.Rect.Height)
+    {
+        this.recount = recount;
+        this.fingerDown = fingerDown;
+        this.Layout();
+        this.Reload();
+    }
+
+    /*********
+    ** Data
+    *********/
+    private void Reload()
+    {
+        this.ways = Walnuts.Build();
+        this.Rebuild();
+    }
+
+    private static string Key(Way way) => way.Area + "/" + way.Name;
+
+    private void Rebuild()
+    {
+        this.lines = new List<Line>();
+        foreach (string area in Walnuts.Areas)
+        {
+            var inArea = this.ways.Where(w => w.Area == area).ToList();
+            var shown = this.missingOnly ? inArea.Where(w => !w.Done).ToList() : inArea;
+            if (shown.Count == 0)
+                continue;
+
+            int found = inArea.Sum(w => w.Found), total = inArea.Sum(w => w.Total);
+            this.lines.Add(new Line(Kind.Area, area, "", $"{found}/{total}", found >= total, null, false, false));
+            foreach (Way way in shown)
+            {
+                bool many = way.Parts.Count > 1, expanded = many && this.open.Contains(Key(way));
+                this.lines.Add(new Line(Kind.Way, way.Name, way.Hint, $"{way.Found}/{way.Total}", way.Done, Key(way), many, expanded));
+                if (!expanded)
+                    continue;
+                foreach (Part part in way.Parts.Where(p => !this.missingOnly || !p.Done))
+                    this.lines.Add(new Line(Kind.Part, part.Label, "", part.Value > 1 ? $"{Math.Min(part.Value, part.Found)}/{part.Value}" : "", part.Done, null, false, false));
+            }
+        }
+        this.firstRow = TouchScroll.Clamp(this.firstRow, this.lines.Count, this.VisibleRows);
+    }
+
+    /*********
+    ** Layout
+    *********/
+    private void Layout()
+    {
+        this.panel = new Rectangle(Margin, Margin, this.width - Margin * 2, this.height - Margin * 2);
+        int top = this.panel.Y + Pad + 76 + ButtonHeight + Gap + 6;
+        this.list = new Rectangle(this.panel.X + Pad, top, this.panel.Width - Pad * 2, this.panel.Bottom - Pad - top);
+    }
+
+    private int VisibleRows => Math.Max(1, this.list.Height / RowHeight);
+    private Rectangle CloseArea => new(this.panel.Right - Pad - 56, this.panel.Y + Pad - 6, 56, 56);
+    private Rectangle BarArea => new(this.panel.X + Pad, this.panel.Y + Pad + 52, Math.Min(360, this.panel.Width / 3), 22);
+    private int NoteWidth => Math.Max(120, this.CloseArea.X - (this.BarArea.Right + 12) - 8);
+    private int ChipsTop => this.panel.Y + Pad + 76 + 4;
+    private Rectangle AllArea => new(this.list.X, this.ChipsTop, 110, ButtonHeight);
+    private Rectangle MissingArea => new(this.AllArea.Right + Gap, this.ChipsTop, 220, ButtonHeight);
+    private Rectangle RecountArea => new(this.panel.Right - Pad - 180, this.ChipsTop, 180, ButtonHeight);
+    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.firstRow) * RowHeight, this.list.Width - 14, RowHeight - 6);
+
+    /*********
+    ** Input
+    *********/
+    public override void receiveLeftClick(int x, int y, bool playSound = true)
+    {
+        // act when the finger lifts, so a drag can scroll without choosing anything
+        if (this.touch.Active)
+            return;
+        this.touch.Press(x, y);
+        this.sawFingerDown = false;
+        this.ticksSincePress = 0;
+    }
+
+    public override void leftClickHeld(int x, int y)
+    {
+        if (!this.touch.Active || this.touch.StartY < this.list.Y)
+            return;
+        this.Scroll(this.touch.Move(x, y, RowHeight));
+    }
+
+    public override void releaseLeftClick(int x, int y)
+    {
+        this.leftClickHeld(x, y);
+        this.EndTouch();
+    }
+
+    private void EndTouch()
+    {
+        if (this.touch.Release())
+            this.Tap(new Point(this.touch.StartX, this.touch.StartY));
+    }
+
+    public override void receiveRightClick(int x, int y, bool playSound = true) { }
+
+    public override void receiveScrollWheelAction(int direction) => this.Scroll(direction > 0 ? -1 : 1);
+
+    public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds)
+    {
+        this.Layout();
+        this.Rebuild();
+    }
+
+    public override void update(GameTime time)
+    {
+        base.update(time);
+
+        // someone else in co-op can find a walnut while this is open
+        if (--this.refreshIn <= 0)
+        {
+            this.refreshIn = 60;
+            this.Reload();
+        }
+
+        // backup in case the game doesn't report the finger lifting
+        if (this.touch.Active)
+        {
+            this.ticksSincePress++;
+            if (this.fingerDown())
+                this.sawFingerDown = true;
+            else if (this.sawFingerDown || this.ticksSincePress > 30)
+                this.EndTouch();
+        }
+    }
+
+    private void Scroll(int rows) => this.firstRow = TouchScroll.Clamp(this.firstRow + rows, this.lines.Count, this.VisibleRows);
+
+    private void Tap(Point p)
+    {
+        if (this.CloseArea.Contains(p))
+        {
+            Game1.playSound("bigDeSelect");
+            this.exitThisMenu();
+            return;
+        }
+        if (this.AllArea.Contains(p) || this.MissingArea.Contains(p))
+        {
+            this.missingOnly = this.MissingArea.Contains(p);
+            Game1.playSound("smallSelect");
+            this.Rebuild();
+            return;
+        }
+        if (this.RecountArea.Contains(p))
+        {
+            this.recount();
+            this.Reload();
+            return;
+        }
+        if (!this.list.Contains(p))
+            return;
+
+        int index = this.firstRow + (p.Y - this.list.Y) / RowHeight;
+        if (index < 0 || index >= this.lines.Count || !this.RowArea(index).Contains(p))
+            return;
+        Line line = this.lines[index];
+        if (line is { Kind: Kind.Way, Expandable: true })
+        {
+            if (!this.open.Remove(line.WayKey!))
+                this.open.Add(line.WayKey!);
+            Game1.playSound("smallSelect");
+            this.Rebuild();
+        }
+    }
+
+    /*********
+    ** Drawing
+    *********/
+    public override void draw(SpriteBatch b)
+    {
+        Ui.Fill(b, new Rectangle(0, 0, this.width, this.height), Color.Black * 0.5f);
+        Ui.Panel(b, this.panel);
+
+        int found = Walnuts.FoundTotal(this.ways), counter = Game1.netWorldState.Value.GoldenWalnutsFound;
+        Ui.Text(b, new Rectangle(this.panel.X + Pad, this.panel.Y + Pad - 4, this.panel.Width - Pad * 2 - 70, 36), "Golden walnuts", Theme.Text, bold: true, scale: 1.2f);
+        Ui.Item(b, ItemRegistry.Create("(O)73"), this.panel.X + Pad + Ui.TextWidth("Golden walnuts", 1.2f) + 16, this.panel.Y + Pad - 8, 44);
+        Ui.Draw(b, Icon.Close, this.CloseArea, Theme.Text);
+
+        // progress
+        Rectangle bar = this.BarArea;
+        Ui.Card(b, bar, Theme.Surface);
+        int fill = (bar.Width - 8) * Math.Min(found, Walnuts.Total) / Walnuts.Total;
+        if (fill > 0)
+            Ui.Fill(b, new Rectangle(bar.X + 4, bar.Y + 4, fill, bar.Height - 8), Theme.Gold);
+        string summary = found >= Walnuts.Total ? "All 130 found" : $"{found} of {Walnuts.Total} found, {Walnuts.Total - found} to go";
+        Ui.Text(b, new Rectangle(bar.Right + 12, bar.Y - 4, this.NoteWidth, 30), summary, Theme.Text, bold: true, scale: 0.9f);
+        if (counter != found)
+            Ui.Text(b, new Rectangle(bar.Right + 12, bar.Y + 22, this.NoteWidth, 26), $"The game's own counter says {counter}. Tap Recount.", Theme.Danger, scale: 0.8f);
+
+        // filter and recount
+        Chip(b, this.AllArea, "All", !this.missingOnly);
+        Chip(b, this.MissingArea, "Missing only", this.missingOnly);
+        Ui.Button(b, this.RecountArea, "Recount", primary: true);
+
+        this.DrawList(b);
+    }
+
+    private static void Chip(SpriteBatch b, Rectangle area, string label, bool on)
+    {
+        Ui.Card(b, area, on ? Theme.Selected : Theme.Surface, on ? Theme.Accent : Theme.Border);
+        Ui.Text(b, area, label, Theme.Text, bold: true, center: true);
+    }
+
+    private void DrawList(SpriteBatch b)
+    {
+        if (this.lines.Count == 0)
+        {
+            Ui.Text(b, new Rectangle(this.list.X, this.list.Y + 20, this.list.Width, 40), "Nothing missing. Every walnut is found.", Theme.Muted, center: true);
+            return;
+        }
+
+        for (int i = this.firstRow; i < Math.Min(this.lines.Count, this.firstRow + this.VisibleRows); i++)
+        {
+            Line line = this.lines[i];
+            Rectangle row = this.RowArea(i);
+            Color text = line.Done ? Theme.Muted : Theme.Text;
+
+            switch (line.Kind)
+            {
+                case Kind.Area:
+                    Ui.Text(b, new Rectangle(row.X + 4, row.Y, row.Width - 120, row.Height - 6), line.Text, Theme.Accent, bold: true, scale: 1.1f);
+                    Ui.Text(b, new Rectangle(row.Right - 110, row.Y, 106, row.Height - 6), line.Count, Theme.Accent, bold: true, right: true);
+                    Ui.Fill(b, new Rectangle(row.X, row.Bottom - 4, row.Width, 3), Theme.Border);
+                    break;
+
+                case Kind.Way:
+                    Ui.Card(b, row, line.Done ? Theme.Surface : Theme.Selected, line.Done ? Theme.Border : Theme.Accent);
+                    Ui.Check(b, row.X + 14, row.Center.Y - 18, line.Done);
+                    int right = row.Right - 130 - (line.Expandable ? 40 : 0);
+                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 2, right - row.X - 64, 28), line.Text, text, bold: true);
+                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 28, right - row.X - 64, 24), line.Detail, Theme.Muted, scale: 0.74f);
+                    Ui.Text(b, new Rectangle(row.Right - 126 - (line.Expandable ? 40 : 0), row.Y, 112, row.Height), line.Count, text, bold: true, right: true);
+                    if (line.Expandable)
+                        Ui.IconButton(b, new Rectangle(row.Right - 44, row.Y, 36, row.Height), line.Open ? Icon.Up : Icon.Down, Theme.Muted, 24);
+                    break;
+
+                default:
+                    Ui.Fill(b, new Rectangle(row.X + 40, row.Y, row.Width - 40, row.Height), Theme.Surface * 0.55f);
+                    Ui.Check(b, row.X + 52, row.Center.Y - 14, line.Done);
+                    Ui.Text(b, new Rectangle(row.X + 100, row.Y, row.Width - 230, row.Height), line.Text, text, scale: 0.9f);
+                    Ui.Text(b, new Rectangle(row.Right - 120, row.Y, 106, row.Height), line.Count, text, right: true, scale: 0.9f);
+                    break;
+            }
+        }
+
+        if (this.lines.Count > this.VisibleRows)
+        {
+            int track = this.list.Height;
+            int bar = Math.Max(24, track * this.VisibleRows / this.lines.Count);
+            int top = this.list.Y + (track - bar) * this.firstRow / Math.Max(1, this.lines.Count - this.VisibleRows);
+            Ui.Fill(b, new Rectangle(this.list.Right - 6, this.list.Y, 6, track), Theme.Border * 0.6f);
+            Ui.Fill(b, new Rectangle(this.list.Right - 6, top, 6, bar), Theme.SlotEdge);
+        }
+    }
+}

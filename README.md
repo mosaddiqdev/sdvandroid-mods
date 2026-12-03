@@ -11,7 +11,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/MorningMeal` | Morning Meal | Foods you pick move from your fridge into your bag every morning |
 | `mods/PathGuide` | Path Guide | A key shows the tiles villagers walk on, so you know where not to place things |
 | `mods/RangeGuide` | Range Guide | A key shows how far sprinklers, scarecrows, bee houses and Junimo huts reach; each can be switched on or off |
-| `mods/WalnutRecount` | Walnut Recount | Fixes a wrong golden walnut count (the game's `/recountnuts`) from the settings menu |
+| `mods/WalnutRecount` | Walnut Tracker | Every golden walnut source with found/total and ticks; also recount and free walnuts |
 | `mods/PierreCabbage` | Pierre's Red Cabbage | Pierre sells Red Cabbage and its seeds all year |
 | `mods/CustomKeys` | Custom Keys | Add your own movable on-screen keys |
 | `mods/FarmDiary` | Farm Diary | A daily or weekly picture of your whole farm |

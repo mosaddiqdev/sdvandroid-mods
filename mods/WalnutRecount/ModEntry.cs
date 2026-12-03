@@ -1,9 +1,13 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
+
+using Buttons_ = WalnutRecount.Buttons;
 
 namespace WalnutRecount;
 
@@ -26,42 +30,54 @@ public class ModEntry : Mod
         helper.Events.Display.RenderedHud += this.OnRenderedHud;
     }
 
-    private const int BaseSize = 80;
+    private const int BaseSize = 80, Spacing = 8;
 
-    private Rectangle ButtonArea()
+    private enum Slot { Tracker, Recount, Add }
+
+    /// <summary>The buttons which are on, stacked downwards from the chosen place (moved up if they would run off the screen).</summary>
+    private List<(Slot Slot, Rectangle Area)> Buttons()
     {
+        var shown = new List<Slot>();
+        if (this.config.ShowTrackerButton)
+            shown.Add(Slot.Tracker);
+        if (this.config.ShowButton)
+            shown.Add(Slot.Recount);
+        if (this.config.ShowAddButton)
+            shown.Add(Slot.Add);
+
         Rectangle view = UiView.Rect;
         int size = BaseSize * Math.Clamp(this.config.ButtonSize, 60, 180) / 100;
-        return new Rectangle(
-            Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - size),
-            Math.Clamp(view.Height * this.config.ButtonY / 100, 0, view.Height - size),
-            size, size);
+        int x = Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - size);
+        int stack = shown.Count * size + Math.Max(0, shown.Count - 1) * Spacing;
+        int y = Math.Clamp(view.Height * this.config.ButtonY / 100, 0, Math.Max(0, view.Height - stack));
+        return shown.Select((slot, i) => (slot, new Rectangle(x, y + i * (size + Spacing), size, size))).ToList();
     }
-
-    private Rectangle AddArea()
-    {
-        Rectangle recount = this.ButtonArea(), view = UiView.Rect;
-        int y = Math.Min(view.Height - recount.Height, recount.Bottom + 8);
-        if (y == recount.Y)   // no room below: put it above
-            y = Math.Max(0, recount.Y - recount.Height - 8);
-        return new Rectangle(recount.X, y, recount.Width, recount.Height);
-    }
-
-    private bool AddShown => this.ButtonShown && this.config.ShowAddButton;
 
     /// <summary>Only once there is something to count, so the screen stays clear before Ginger Island.</summary>
-    private bool ButtonShown => this.config.ShowButton && Context.IsWorldReady && Game1.netWorldState.Value.GoldenWalnutsFound > 0;
+    private static bool ButtonsShown => Context.IsWorldReady && Game1.netWorldState.Value.GoldenWalnutsFound > 0;
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
     {
-        // same rule as the game's toolbar, so the button fades in and out with it
-        if (this.ButtonShown && Game1.activeClickableMenu == null && !Scene.HudHidden)
+        // same rule as the game's toolbar, so the buttons fade in and out with it
+        if (!ButtonsShown || Game1.activeClickableMenu != null || Scene.HudHidden)
+            return;
+
+        float opacity = Math.Clamp(this.config.ButtonOpacity, 20, 100) / 100f;
+        foreach (var (slot, area) in this.Buttons())
         {
-            float opacity = Math.Clamp(this.config.ButtonOpacity, 20, 100) / 100f;
-            Buttons.Draw(e.SpriteBatch, this.ButtonArea(), opacity);
-            if (this.config.ShowAddButton)
-                Buttons.Draw(e.SpriteBatch, this.AddArea(), opacity, plus: true);
+            Buttons_.Badge badge = slot switch { Slot.Tracker => Buttons_.Badge.List, Slot.Add => Buttons_.Badge.Plus, _ => Buttons_.Badge.Tick };
+            Buttons_.Draw(e.SpriteBatch, area, opacity, badge);
         }
+    }
+
+    private void OpenTracker()
+    {
+        if (!Context.IsWorldReady || Game1.activeClickableMenu != null)
+            return;
+        Game1.playSound("bigSelect");
+        Game1.activeClickableMenu = new TrackerMenu(
+            () => this.Recount(quiet: false),
+            () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft));
     }
 
     [EventPriority(EventPriority.High)]
@@ -72,22 +88,29 @@ public class ModEntry : Mod
 
         if (e.Button == SButton.MouseLeft)
         {
-            if (!this.ButtonShown || Game1.activeClickableMenu != null || Scene.Busy || !Context.IsPlayerFree)
+            if (!ButtonsShown || Game1.activeClickableMenu != null || Scene.Busy || !Context.IsPlayerFree)
                 return;
-            // the button is drawn at UI scale, so convert the tap to match
+            // the buttons are drawn at UI scale, so convert the tap to match
             Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
             var tap = new Point((int)at.X, (int)at.Y);
-            bool recount = this.ButtonArea().Contains(tap), add = !recount && this.AddShown && this.AddArea().Contains(tap);
-            if (!recount && !add)
+            foreach (var (slot, area) in this.Buttons())
+            {
+                if (!area.Contains(tap))
+                    continue;
+                this.Helper.Input.Suppress(e.Button);   // don't also walk or use a tool
+                if (slot == Slot.Tracker)
+                    this.OpenTracker();
+                else if (slot == Slot.Recount)
+                    this.Recount(quiet: false);
+                else
+                    this.AddWalnuts();
                 return;
-            this.Helper.Input.Suppress(e.Button);   // don't also walk or use a tool
-            if (recount)
-                this.Recount(quiet: false);
-            else
-                this.AddWalnuts();
+            }
         }
         else if (e.Button == this.config.RecountKey && e.Button != SButton.None && Game1.activeClickableMenu == null)
             this.Recount(quiet: false);
+        else if (e.Button == this.config.TrackerKey && e.Button != SButton.None)
+            this.OpenTracker();
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -100,8 +123,12 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.recountNow, v => this.recountNow = v,
             () => "Recount golden walnuts now",
             () => "Turn this on, then save and close the menu. The game recounts your golden walnuts and shows the answer on screen. It switches itself off again.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowTrackerButton, v => this.config.ShowTrackerButton = v,
+            () => "Tracker button", () => "A button with a list on it, on the game screen. Tap it to see every golden walnut source and what you have found.");
+        gmcm.AddKeybind(this.ModManifest, () => this.config.TrackerKey, v => this.config.TrackerKey = v,
+            () => "Tracker key", () => "A key which opens the tracker. None = off. Custom Keys can press it for you.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowButton, v => this.config.ShowButton = v,
-            () => "Button on screen", () => "A walnut button on the game screen. Tap it to recount. It shows once you have found a golden walnut.");
+            () => "Recount button", () => "A button with a tick on it. Tap it to recount your golden walnuts.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v,
             () => "Button: left-right", () => "Where the button is, as a percent of the screen width.", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v,

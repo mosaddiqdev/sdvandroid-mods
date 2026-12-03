@@ -18,7 +18,9 @@ internal static class Buttons
     private static readonly Color LipDark = new(155, 74, 27);
     private static readonly Color Shadow = new(91, 43, 41);
 
-    public static void Draw(SpriteBatch b, Rectangle r, float opacity, bool plus = false)
+    public enum Badge { None, Plus, List, Tick }
+
+    public static void Draw(SpriteBatch b, Rectangle r, float opacity, Badge badge = Badge.None)
     {
         Tile(b, r, opacity);
 
@@ -27,15 +29,32 @@ internal static class Buttons
         var area = new Rectangle(r.Center.X - size / 2, r.Center.Y - Pixel - size / 2, size, size);
         b.Draw(data.GetTexture(), area, data.GetSourceRect(), Color.White * opacity);
 
-        if (plus)
+        int u = Math.Max(2, r.Width / 20), x = r.Right - u * 8, y = r.Y + u * 3;
+        Color dark = new Color(86, 22, 12) * opacity, light = new Color(120, 230, 90) * opacity;
+        void Box(int bx, int by, int bw, int bh, Color c) => b.Draw(Game1.staminaRect, new Rectangle(bx, by, bw, bh), c);
+        switch (badge)
         {
-            // a little plus in the corner: this button gives walnuts
-            int u = Math.Max(2, r.Width / 20), x = r.Right - u * 8, y = r.Y + u * 3;
-            Color dark = new Color(86, 22, 12) * opacity, light = new Color(120, 230, 90) * opacity;
-            b.Draw(Game1.staminaRect, new Rectangle(x - u, y + u * 2 - u, u * 7, u * 3), dark);
-            b.Draw(Game1.staminaRect, new Rectangle(x + u * 2 - u, y - u, u * 3, u * 7), dark);
-            b.Draw(Game1.staminaRect, new Rectangle(x, y + u * 2, u * 5, u), light);
-            b.Draw(Game1.staminaRect, new Rectangle(x + u * 2, y, u, u * 5), light);
+            case Badge.Plus:   // gives walnuts
+                Box(x - u, y + u, u * 7, u * 3, dark);
+                Box(x + u, y - u, u * 3, u * 7, dark);
+                Box(x, y + u * 2, u * 5, u, light);
+                Box(x + u * 2, y, u, u * 5, light);
+                break;
+            case Badge.List:   // the list of walnuts
+                for (int i = 0; i < 3; i++)
+                {
+                    Box(x - u, y - u + i * u * 3, u * 7, u * 2 + u, dark);
+                    Box(x, y + i * u * 3, u * 5, u, Color.White * opacity);
+                }
+                break;
+            case Badge.Tick:   // check the count
+                Box(x - u, y - u, u * 7, u * 7, dark);
+                Box(x, y + u * 3, u, u, light);
+                Box(x + u, y + u * 4, u, u, light);
+                Box(x + u * 2, y + u * 3, u, u, light);
+                Box(x + u * 3, y + u * 2, u, u, light);
+                Box(x + u * 4, y + u, u, u, light);
+                break;
         }
     }
 
