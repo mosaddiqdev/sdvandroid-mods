@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
+using StardewValley.BellsAndWhistles;
 using StardewValley.Menus;
 
 namespace ChestPocket;
@@ -164,7 +165,7 @@ internal class BrowserMenu : IClickableMenu
         var hidden = new Rectangle(close.X - Gap - 200, top, 200, TopBar);
         this.Add(hidden, b =>
         {
-            Ui.Card(b, hidden, Theme.Surface);
+            Ui.GameBox(b, hidden);
             Ui.Text(b, new Rectangle(hidden.X + 14, hidden.Y, hidden.Width - 90, hidden.Height), "Hidden", this.state.ShowHidden ? Theme.Text : Theme.Muted, bold: true);
             Ui.Check(b, hidden.Right - 52, hidden.Center.Y - 18, this.state.ShowHidden);
         }, () => { this.state.ShowHidden = !this.state.ShowHidden; this.Filter(); });
@@ -179,10 +180,13 @@ internal class BrowserMenu : IClickableMenu
 
         if (this.shown.Count > this.VisibleRows)
         {
-            var up = new Rectangle(right - Gutter, body, Gutter, 72);
-            var down = new Rectangle(right - Gutter, body + bodyHeight - 72, Gutter, 72);
-            this.Add(up, b => Ui.IconButton(b, up, Icon.Up, Theme.Muted), () => this.ScrollList(-this.VisibleRows));
-            this.Add(down, b => Ui.IconButton(b, down, Icon.Down, Theme.Muted), () => this.ScrollList(this.VisibleRows));
+            // the game's own scrollbar, as on its crafting page; dragging the list scrolls it
+            var bar = new MobileScrollbar(right - Gutter + 6, body, 1, bodyHeight, 0, 40, false);
+            this.Add(Rectangle.Empty, b =>
+            {
+                bar.setPercentage(100f * this.state.FirstRow / Math.Max(1, this.shown.Count - this.VisibleRows));
+                bar.draw(b);
+            }, () => { });
         }
     }
 
@@ -226,7 +230,7 @@ internal class BrowserMenu : IClickableMenu
             text => chest.Order = int.TryParse(text, out int number) ? Math.Clamp(number, 0, 999) : 0));
         this.Add(order, b =>
         {
-            Ui.Card(b, order, Theme.Raised);
+            Ui.GameBox(b, order);
             Ui.Text(b, new Rectangle(order.X + 14, order.Y, order.Width - 160, order.Height), "Order", Theme.Text, bold: true);
             Ui.Text(b, less, "-", Theme.Text, bold: true, center: true, scale: 1.3f);
             Ui.Text(b, value, chest.Order == 0 ? "off" : chest.Order.ToString(), Theme.Accent, bold: true, center: true, scale: 0.9f);
@@ -235,7 +239,7 @@ internal class BrowserMenu : IClickableMenu
 
         void Toggle(Rectangle area, string label, bool on, Action tap) => this.Add(area, b =>
         {
-            Ui.Card(b, area, Theme.Raised);
+            Ui.GameBox(b, area);
             Ui.Text(b, new Rectangle(area.X + 14, area.Y, area.Width - 74, area.Height), label, Theme.Text, bold: true);
             Ui.Check(b, area.Right - 50, area.Center.Y - 18, on);
         }, tap);
@@ -529,13 +533,13 @@ internal class BrowserMenu : IClickableMenu
     private void DrawHeader(SpriteBatch b)
     {
         int x = this.sidebar.X + 6, y = this.panel.Y + Pad;
-        Ui.Text(b, new Rectangle(x, y - 2, this.sidebar.Width, 34), "Storage", Theme.Text, bold: true, scale: 1.15f);
+        SpriteText.drawString(b, "Storage", x, y - 6);
         Ui.Text(b, new Rectangle(x, y + 32, this.sidebar.Width, 26), this.Summary(), Theme.Muted, scale: 0.82f);
         Ui.Fill(b, new Rectangle(this.sidebar.Right + Pad / 2 + 4, this.panel.Y + Pad, 4, this.panel.Height - Pad * 2), Theme.Border);
 
         // the search box
         bool searching = this.state.Search.Length > 0;
-        Ui.Card(b, this.search, Theme.Surface, searching ? Theme.Accent : Theme.Border);
+        Ui.GameBox(b, this.search, searching ? Ui.GoldTint : Color.White);
         Ui.Draw(b, Icon.Search, new Rectangle(this.search.X + 16, this.search.Center.Y - 12, 24, 24), Theme.Muted);
         Ui.Text(b, new Rectangle(this.search.X + 52, this.search.Y, this.search.Width - 52 - TopBar, this.search.Height),
             searching ? this.state.Search : "Find an item or chest", searching ? Theme.Text : Theme.Faint, bold: searching);
@@ -554,7 +558,7 @@ internal class BrowserMenu : IClickableMenu
             Rectangle area = this.GroupArea(i);
             if (selected)
             {
-                Ui.Card(b, area, Theme.Selected, Theme.Accent);
+                Ui.GameBox(b, area, Ui.GoldTint);
             }
 
             int count = this.all.Count(p => (this.state.ShowHidden || !p.Hidden) && (i == 0 || (i == 1 ? p.Favorite : p.Group == label)));
@@ -596,11 +600,11 @@ internal class BrowserMenu : IClickableMenu
 
             // a painted chest colours its row and the row's edge together
             if (chest.Tint() is Color paint)
-                Ui.Card(b, row, Theme.Mix(Theme.Surface, paint, 0.22f), Theme.Mix(paint, Theme.Text, 0.15f));
+                Ui.GameBox(b, row, Color.Lerp(Color.White, paint, 0.4f) * 0.85f);
             else if (this.IsLast(chest) && this.state.Search.Length == 0)
-                Ui.Card(b, row, Theme.Selected, Theme.Accent);   // the one used last
+                Ui.GameBox(b, row, Ui.GoldTint);   // the one used last
             else
-                Ui.Card(b, row, Theme.Surface);
+                Ui.GameBox(b, row, Color.White * 0.6f);
 
             var tile = new Rectangle(row.X + 12, row.Center.Y - 36, 72, 72);
             DrawTile(b, chest, tile, opacity);

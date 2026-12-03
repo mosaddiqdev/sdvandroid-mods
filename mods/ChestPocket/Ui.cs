@@ -44,6 +44,12 @@ internal static class Ui
     public static void Panel(SpriteBatch b, Rectangle r) =>
         IClickableMenu.drawTextureBox(b, Game1.menuTexture, new Rectangle(0, 256, 60, 60), r.X, r.Y, r.Width, r.Height, Color.White, 1f, false);
 
+    /// <summary>The game's own button box, as on its options and crafting screens.</summary>
+    public static void GameBox(SpriteBatch b, Rectangle r, Color? tint = null) =>
+        IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(256, 256, 10, 10), r.X, r.Y, r.Width, r.Height, tint ?? Color.White, 4f, false);
+
+    public static readonly Color GoldTint = new(255, 232, 140);
+
     /// <summary>A filled rectangle with its corners stepped in by one art pixel.</summary>
     public static void Round(SpriteBatch b, Rectangle r, Color color)
     {
@@ -62,7 +68,7 @@ internal static class Ui
 
     public static void Button(SpriteBatch b, Rectangle r, string label, bool primary = false, Color? text = null)
     {
-        Card(b, r, primary ? Theme.Selected : Theme.Surface, primary ? Theme.Accent : Theme.Border);
+        GameBox(b, r, primary ? GoldTint : Color.White);
         Text(b, new Rectangle(r.X + 10, r.Y, r.Width - 20, r.Height), label, text ?? Theme.Text, bold: true, center: true);
     }
 

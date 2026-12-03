@@ -1,4 +1,4 @@
-# Chest Pocket 1.15.1
+# Chest Pocket 1.16.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -16,6 +16,9 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - Search finds items by name or kind ("fish", "seed"), and storage by name, place or group. Words can be in any order,
   small typos are forgiven, and it shows how many you have in each place.
 - Names, groups and hidden settings from Chests Anywhere are reused.
+
+## Look
+The screens use the game's own pieces: its button box for buttons, rows, the search box and toggles (gold for the chosen one or the last one used), its pixel font for the title, and its scrollbar for the list. Not tested on a phone yet.
 
 ## Screen buttons
 - **Quick Stash** (a Junimo holding a chest, shown by default): tap it to stash.
