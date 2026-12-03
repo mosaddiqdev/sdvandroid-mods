@@ -7,6 +7,13 @@ public class ModConfig
     /// <summary>Recount at the start of every day. Off by default: a recount is only needed once if the count is wrong.</summary>
     public bool RecountEachDay { get; set; }
 
+    /// <summary>A button on the game screen (once you have found a golden walnut). Tap it to recount.</summary>
+    public bool ShowButton { get; set; } = true;
+    public int ButtonX { get; set; } = 2;      // percent of screen width
+    public int ButtonY { get; set; } = 30;     // percent of screen height
+    public int ButtonSize { get; set; } = 100; // percent
+    public int ButtonOpacity { get; set; } = 100;
+
     /// <summary>A key which recounts (None = off). Custom Keys can press it for you.</summary>
     public SButton RecountKey { get; set; } = SButton.None;
 }

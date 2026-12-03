@@ -1,9 +1,14 @@
-# Walnut Recount 1.0.0
+# Walnut Recount 1.1.0
 
 Fixes a wrong golden walnut count, such as "129/130" when you have found them all. It runs the game's own `/recountnuts`
 command, which can't be typed on a phone because there is no chat box in single player.
 
 ## Use it
+
+**Quickest:** tap the golden walnut button on the game screen. It appears once you have found a golden walnut, and shows the answer
+on screen. Move it, resize it or hide it in Generic Mod Config Menu.
+
+**Or from the settings menu:**
 
 1. Open Generic Mod Config Menu > Walnut Recount (in game, with your save loaded).
 2. Turn on **Recount golden walnuts now**, then save and close the menu.

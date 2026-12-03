@@ -1,4 +1,6 @@
 using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
@@ -20,11 +22,51 @@ public class ModEntry : Mod
             if (this.config.RecountEachDay)
                 this.Recount(quiet: true);
         };
-        helper.Events.Input.ButtonPressed += (_, e) =>
+        helper.Events.Input.ButtonPressed += this.OnButtonPressed;
+        helper.Events.Display.RenderedHud += this.OnRenderedHud;
+    }
+
+    private const int BaseSize = 80;
+
+    private Rectangle ButtonArea()
+    {
+        Rectangle view = UiView.Rect;
+        int size = BaseSize * Math.Clamp(this.config.ButtonSize, 60, 180) / 100;
+        return new Rectangle(
+            Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - size),
+            Math.Clamp(view.Height * this.config.ButtonY / 100, 0, view.Height - size),
+            size, size);
+    }
+
+    /// <summary>Only once there is something to count, so the screen stays clear before Ginger Island.</summary>
+    private bool ButtonShown => this.config.ShowButton && Context.IsWorldReady && Game1.netWorldState.Value.GoldenWalnutsFound > 0;
+
+    private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
+    {
+        // same rule as the game's toolbar, so the button fades in and out with it
+        if (this.ButtonShown && Game1.activeClickableMenu == null && !Scene.HudHidden)
+            Buttons.Draw(e.SpriteBatch, this.ButtonArea(), Math.Clamp(this.config.ButtonOpacity, 20, 100) / 100f);
+    }
+
+    [EventPriority(EventPriority.High)]
+    private void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
+    {
+        if (!Context.IsWorldReady)
+            return;
+
+        if (e.Button == SButton.MouseLeft)
         {
-            if (Context.IsWorldReady && Game1.activeClickableMenu == null && e.Button == this.config.RecountKey && e.Button != SButton.None)
-                this.Recount(quiet: false);
-        };
+            if (!this.ButtonShown || Game1.activeClickableMenu != null || Scene.Busy || !Context.IsPlayerFree)
+                return;
+            // the button is drawn at UI scale, so convert the tap to match
+            Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+            if (!this.ButtonArea().Contains((int)at.X, (int)at.Y))
+                return;
+            this.Helper.Input.Suppress(e.Button);   // don't also walk or use a tool
+            this.Recount(quiet: false);
+        }
+        else if (e.Button == this.config.RecountKey && e.Button != SButton.None && Game1.activeClickableMenu == null)
+            this.Recount(quiet: false);
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -37,6 +79,16 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.recountNow, v => this.recountNow = v,
             () => "Recount golden walnuts now",
             () => "Turn this on, then save and close the menu. The game recounts your golden walnuts and shows the answer on screen. It switches itself off again.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowButton, v => this.config.ShowButton = v,
+            () => "Button on screen", () => "A walnut button on the game screen. Tap it to recount. It shows once you have found a golden walnut.");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v,
+            () => "Button: left-right", () => "Where the button is, as a percent of the screen width.", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v,
+            () => "Button: up-down", () => "Where the button is, as a percent of the screen height.", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonSize, v => this.config.ButtonSize = v,
+            () => "Button size", min: 60, max: 180, interval: 10, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonOpacity, v => this.config.ButtonOpacity = v,
+            () => "Button strength", min: 20, max: 100, interval: 10, formatValue: v => v + "%");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.RecountEachDay, v => this.config.RecountEachDay = v,
             () => "Recount every morning", () => "Recount at the start of every day. You only need this if the count keeps going wrong.");
         gmcm.AddKeybind(this.ModManifest, () => this.config.RecountKey, v => this.config.RecountKey = v,
