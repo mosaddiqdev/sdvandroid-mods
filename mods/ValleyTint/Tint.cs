@@ -9,17 +9,8 @@ namespace ValleyTint;
 /// <param name="Highlights">Extra darkening of the brightest colours (0 = none), so whites and bright greens glare less.</param>
 internal readonly record struct Look(string Name, float HueShift, float Saturation, float Brightness, float Vibrance = 0f, float Highlights = 0f)
 {
-    public static readonly Look[] All =
-    {
-        new("Natural", 0f, 0.95f, 1.00f, 0.30f, 0.06f), // the game's colours; only the loudest greens and brightest whites are calmed
-        new("Toned Down", 0f, 0.84f, 0.94f), // everything a little less colourful and less bright; no change of hue
-        new("Earthy",  6f, 0.78f, 0.97f),   // calmer, browner greens
-        new("Soft",    0f, 0.70f, 1.07f),   // pastel
-        new("Vibrant", 0f, 1.25f, 1.00f),
-        new("Dusk",   -8f, 0.80f, 0.88f),   // cooler and darker
-    };
-
-    public static Look Find(string name) => Array.Find(All, p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Name: not null } p ? p : All[0];
+    /// <summary>The one look: the game's own colours, the loudest greens and brightest whites calmed. No change of hue.</summary>
+    public static readonly Look Regular = new("Regular", 0f, 0.88f, 0.95f, 0.35f, 0.08f);
 }
 
 internal static class Tint
