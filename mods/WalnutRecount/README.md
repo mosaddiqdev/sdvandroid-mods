@@ -1,4 +1,4 @@
-# Walnut Tracker 2.0.0
+# Walnut Tracker 2.1.0
 
 Every golden walnut source in one list, with how many you have and a tick when it is done. Also fixes a wrong walnut count and can
 give free walnuts.

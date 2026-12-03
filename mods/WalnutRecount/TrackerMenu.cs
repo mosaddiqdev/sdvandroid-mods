@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewValley;
+using StardewValley.BellsAndWhistles;
 using StardewValley.Menus;
 
 namespace WalnutRecount;
@@ -27,6 +28,7 @@ internal class TrackerMenu : IClickableMenu
     private bool missingOnly, sawFingerDown;
     private int firstRow, ticksSincePress, refreshIn;
     private Rectangle panel, list;
+    private MobileScrollbar? scrollbar;
 
     public TrackerMenu(Action recount, Func<bool> fingerDown)
         : base(0, 0, UiView.Rect.Width, UiView.Rect.Height)
@@ -79,19 +81,21 @@ internal class TrackerMenu : IClickableMenu
     private void Layout()
     {
         this.panel = new Rectangle(Margin, Margin, this.width - Margin * 2, this.height - Margin * 2);
-        int top = this.panel.Y + Pad + 76 + ButtonHeight + Gap + 6;
-        this.list = new Rectangle(this.panel.X + Pad, top, this.panel.Width - Pad * 2, this.panel.Bottom - Pad - top);
+        int top = this.ChipsTop + ButtonHeight + 12;
+        this.list = new Rectangle(this.panel.X + Pad, top, this.panel.Width - Pad * 2 - 44, this.panel.Bottom - Pad - top);
+        // the game's own scrollbar, as on its crafting page
+        this.scrollbar = new MobileScrollbar(this.list.Right + 14, this.list.Y, 1, this.list.Height, 0, 40, false);
     }
 
     private int VisibleRows => Math.Max(1, this.list.Height / RowHeight);
     private Rectangle CloseArea => new(this.panel.Right - Pad - 56, this.panel.Y + Pad - 6, 56, 56);
-    private Rectangle BarArea => new(this.panel.X + Pad, this.panel.Y + Pad + 52, Math.Min(360, this.panel.Width / 3), 22);
+    private Rectangle BarArea => new(this.panel.X + Pad, this.panel.Y + 94, Math.Min(360, this.panel.Width / 3), 22);
     private int NoteWidth => Math.Max(120, this.CloseArea.X - (this.BarArea.Right + 12) - 8);
-    private int ChipsTop => this.panel.Y + Pad + 76 + 4;
+    private int ChipsTop => this.panel.Y + 128;
     private Rectangle AllArea => new(this.list.X, this.ChipsTop, 110, ButtonHeight);
     private Rectangle MissingArea => new(this.AllArea.Right + Gap, this.ChipsTop, 220, ButtonHeight);
     private Rectangle RecountArea => new(this.panel.Right - Pad - 180, this.ChipsTop, 180, ButtonHeight);
-    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.firstRow) * RowHeight, this.list.Width - 14, RowHeight - 6);
+    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.firstRow) * RowHeight, this.list.Width, RowHeight - 6);
 
     /*********
     ** Input
@@ -205,8 +209,7 @@ internal class TrackerMenu : IClickableMenu
         Ui.Panel(b, this.panel);
 
         int found = Walnuts.FoundTotal(this.ways), counter = Game1.netWorldState.Value.GoldenWalnutsFound;
-        Ui.Text(b, new Rectangle(this.panel.X + Pad, this.panel.Y + Pad - 4, this.panel.Width - Pad * 2 - 70, 36), "Golden walnuts", Theme.Text, bold: true, scale: 1.2f);
-        Ui.Item(b, ItemRegistry.Create("(O)73"), this.panel.X + Pad + Ui.TextWidth("Golden walnuts", 1.2f) + 16, this.panel.Y + Pad - 8, 44);
+        SpriteText.drawStringWithScrollCenteredAt(b, "Golden Walnuts", this.panel.Center.X, this.panel.Y + 18);
         Ui.Draw(b, Icon.Close, this.CloseArea, Theme.Text);
 
         // progress
@@ -223,15 +226,19 @@ internal class TrackerMenu : IClickableMenu
         // filter and recount
         Chip(b, this.AllArea, "All", !this.missingOnly);
         Chip(b, this.MissingArea, "Missing only", this.missingOnly);
-        Ui.Button(b, this.RecountArea, "Recount", primary: true);
+        GameButton(b, this.RecountArea, "Recount", new Color(255, 232, 140));
 
         this.DrawList(b);
     }
 
-    private static void Chip(SpriteBatch b, Rectangle area, string label, bool on)
+    private static void Chip(SpriteBatch b, Rectangle area, string label, bool on) =>
+        GameButton(b, area, label, on ? new Color(255, 232, 140) : Color.White);
+
+    /// <summary>The game's own button box, as used by its options screen.</summary>
+    private static void GameButton(SpriteBatch b, Rectangle area, string label, Color tint)
     {
-        Ui.Card(b, area, on ? Theme.Selected : Theme.Surface, on ? Theme.Accent : Theme.Border);
-        Ui.Text(b, area, label, Theme.Text, bold: true, center: true);
+        IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(256, 256, 10, 10), area.X, area.Y, area.Width, area.Height, tint, 4f, false);
+        Ui.Text(b, new Rectangle(area.X + 8, area.Y, area.Width - 16, area.Height), label, Theme.Text, bold: true, center: true);
     }
 
     private void DrawList(SpriteBatch b)
@@ -251,20 +258,21 @@ internal class TrackerMenu : IClickableMenu
             switch (line.Kind)
             {
                 case Kind.Area:
-                    Ui.Text(b, new Rectangle(row.X + 4, row.Y, row.Width - 120, row.Height - 6), line.Text, Theme.Accent, bold: true, scale: 1.1f);
-                    Ui.Text(b, new Rectangle(row.Right - 110, row.Y, 106, row.Height - 6), line.Count, Theme.Accent, bold: true, right: true);
-                    Ui.Fill(b, new Rectangle(row.X, row.Bottom - 4, row.Width, 3), Theme.Border);
+                    SpriteText.drawString(b, line.Text, row.X + 6, row.Y + 8);
+                    SpriteText.drawString(b, line.Count, row.Right - 6 - SpriteText.getWidthOfString(line.Count), row.Y + 8);
+                    Ui.Fill(b, new Rectangle(row.X, row.Bottom - 2, row.Width, 3), Theme.Border);
                     break;
 
                 case Kind.Way:
-                    Ui.Card(b, row, line.Done ? Theme.Surface : Theme.Selected, line.Done ? Theme.Border : Theme.Accent);
-                    Ui.Check(b, row.X + 14, row.Center.Y - 18, line.Done);
+                    IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(256, 256, 10, 10), row.X, row.Y, row.Width, row.Height,
+                        line.Done ? new Color(196, 236, 160) : Color.White, 4f, false);
+                    Ui.Check(b, row.X + 16, row.Center.Y - 18, line.Done);
                     int right = row.Right - 130 - (line.Expandable ? 40 : 0);
-                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 2, right - row.X - 64, 28), line.Text, text, bold: true);
-                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 28, right - row.X - 64, 24), line.Detail, Theme.Muted, scale: 0.74f);
-                    Ui.Text(b, new Rectangle(row.Right - 126 - (line.Expandable ? 40 : 0), row.Y, 112, row.Height), line.Count, text, bold: true, right: true);
+                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 4, right - row.X - 64, 26), line.Text, text, bold: true);
+                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 28, right - row.X - 64, 22), line.Detail, Theme.Muted, scale: 0.74f);
+                    Ui.Text(b, new Rectangle(row.Right - 130 - (line.Expandable ? 40 : 0), row.Y, 112, row.Height), line.Count, text, bold: true, right: true);
                     if (line.Expandable)
-                        Ui.IconButton(b, new Rectangle(row.Right - 44, row.Y, 36, row.Height), line.Open ? Icon.Up : Icon.Down, Theme.Muted, 24);
+                        Ui.IconButton(b, new Rectangle(row.Right - 48, row.Y, 36, row.Height), line.Open ? Icon.Up : Icon.Down, Theme.Muted, 24);
                     break;
 
                 default:
@@ -276,13 +284,10 @@ internal class TrackerMenu : IClickableMenu
             }
         }
 
-        if (this.lines.Count > this.VisibleRows)
+        if (this.lines.Count > this.VisibleRows && this.scrollbar != null)
         {
-            int track = this.list.Height;
-            int bar = Math.Max(24, track * this.VisibleRows / this.lines.Count);
-            int top = this.list.Y + (track - bar) * this.firstRow / Math.Max(1, this.lines.Count - this.VisibleRows);
-            Ui.Fill(b, new Rectangle(this.list.Right - 6, this.list.Y, 6, track), Theme.Border * 0.6f);
-            Ui.Fill(b, new Rectangle(this.list.Right - 6, top, 6, bar), Theme.SlotEdge);
+            this.scrollbar.setPercentage(100f * this.firstRow / Math.Max(1, this.lines.Count - this.VisibleRows));
+            this.scrollbar.draw(b);
         }
     }
 }

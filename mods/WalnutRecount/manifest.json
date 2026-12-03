@@ -1,7 +1,7 @@
 {
   "Name": "Walnut Tracker",
   "Author": "You",
-  "Version": "2.0.0",
+  "Version": "2.1.0",
   "Description": "Shows every golden walnut source and what you have found, fixes a wrong count with the game's /recountnuts, and can give free walnuts.",
   "UniqueID": "You.WalnutRecount",
   "EntryDll": "WalnutRecount.dll",
