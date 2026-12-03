@@ -1,0 +1,12 @@
+{
+  "Name": "Walnut Recount",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Fixes a wrong golden walnut count (like 129/130 when you found them all) with the game's own /recountnuts, no chat box needed.",
+  "UniqueID": "You.WalnutRecount",
+  "EntryDll": "WalnutRecount.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

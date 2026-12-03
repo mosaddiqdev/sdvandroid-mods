@@ -108,3 +108,9 @@ jobs:
           path: dist/RangeGuide.zip
           archive: false
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/WalnutRecount.zip
+          archive: false
+          if-no-files-found: error
