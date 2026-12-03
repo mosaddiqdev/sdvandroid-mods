@@ -14,6 +14,10 @@ public class ModConfig
     public int ButtonSize { get; set; } = 100; // percent
     public int ButtonOpacity { get; set; } = 100;
 
+    /// <summary>A second button which gives free golden walnuts to spend (a cheat, host only).</summary>
+    public bool ShowAddButton { get; set; } = true;
+    public int WalnutsPerTap { get; set; } = 10;
+
     /// <summary>A key which recounts (None = off). Custom Keys can press it for you.</summary>
     public SButton RecountKey { get; set; } = SButton.None;
 }

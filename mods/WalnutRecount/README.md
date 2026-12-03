@@ -1,4 +1,4 @@
-# Walnut Recount 1.1.0
+# Walnut Recount 1.2.0
 
 Fixes a wrong golden walnut count, such as "129/130" when you have found them all. It runs the game's own `/recountnuts`
 command, which can't be typed on a phone because there is no chat box in single player.
@@ -15,6 +15,12 @@ on screen. Move it, resize it or hide it in Generic Mod Config Menu.
 3. The game recounts and shows the answer on screen, for example "Golden walnuts found: 129 -> 130 of 130".
 
 Also available: **Recount every morning**, and a **Recount key** (Custom Keys can press it).
+
+## Free walnuts (cheat)
+
+Under the recount button is a second one with a plus. Each tap gives golden walnuts to spend at the parrots (10 by default;
+change it in Generic Mod Config Menu, or hide the button). Host only. A recount keeps them: it works the walnuts to spend out from the
+real count and then adds your free ones back.
 
 ## Good to know
 

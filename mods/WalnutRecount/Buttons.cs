@@ -18,7 +18,7 @@ internal static class Buttons
     private static readonly Color LipDark = new(155, 74, 27);
     private static readonly Color Shadow = new(91, 43, 41);
 
-    public static void Draw(SpriteBatch b, Rectangle r, float opacity)
+    public static void Draw(SpriteBatch b, Rectangle r, float opacity, bool plus = false)
     {
         Tile(b, r, opacity);
 
@@ -26,6 +26,17 @@ internal static class Buttons
         int size = r.Width - Pixel * 7;
         var area = new Rectangle(r.Center.X - size / 2, r.Center.Y - Pixel - size / 2, size, size);
         b.Draw(data.GetTexture(), area, data.GetSourceRect(), Color.White * opacity);
+
+        if (plus)
+        {
+            // a little plus in the corner: this button gives walnuts
+            int u = Math.Max(2, r.Width / 20), x = r.Right - u * 8, y = r.Y + u * 3;
+            Color dark = new Color(86, 22, 12) * opacity, light = new Color(120, 230, 90) * opacity;
+            b.Draw(Game1.staminaRect, new Rectangle(x - u, y + u * 2 - u, u * 7, u * 3), dark);
+            b.Draw(Game1.staminaRect, new Rectangle(x + u * 2 - u, y - u, u * 3, u * 7), dark);
+            b.Draw(Game1.staminaRect, new Rectangle(x, y + u * 2, u * 5, u), light);
+            b.Draw(Game1.staminaRect, new Rectangle(x + u * 2, y, u, u * 5), light);
+        }
     }
 
     private static void Tile(SpriteBatch b, Rectangle r, float opacity)

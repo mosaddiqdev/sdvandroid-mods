@@ -1,7 +1,7 @@
 {
   "Name": "Walnut Recount",
   "Author": "You",
-  "Version": "1.1.0",
+  "Version": "1.2.0",
   "Description": "Fixes a wrong golden walnut count (like 129/130 when you found them all) with the game's own /recountnuts, no chat box needed.",
   "UniqueID": "You.WalnutRecount",
   "EntryDll": "WalnutRecount.dll",
