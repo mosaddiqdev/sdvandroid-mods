@@ -1,0 +1,12 @@
+{
+  "Name": "All Season Seeds",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Pierre sells every season's seeds on the day you choose, a set number of days each season.",
+  "UniqueID": "You.AllSeasonSeeds",
+  "EntryDll": "AllSeasonSeeds.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
