@@ -140,6 +140,7 @@ namespace StardewModdingAPI.Events
         event EventHandler<UpdateTickingEventArgs> UpdateTicking;
         event EventHandler<UpdateTickedEventArgs> UpdateTicked;
         event EventHandler<ReturnedToTitleEventArgs> ReturnedToTitle;
+        event EventHandler<SavingEventArgs> Saving;
     }
 
     public interface IInputEvents { event EventHandler<ButtonPressedEventArgs> ButtonPressed; }
@@ -170,5 +171,6 @@ namespace StardewModdingAPI.Events
     public class GameLaunchedEventArgs : EventArgs { }
     public class UpdateTickingEventArgs : EventArgs { }
     public class UpdateTickedEventArgs : EventArgs { }
+    public class SavingEventArgs : EventArgs { }
     public class ReturnedToTitleEventArgs : EventArgs { }
 }

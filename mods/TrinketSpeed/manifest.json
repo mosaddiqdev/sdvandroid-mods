@@ -1,0 +1,9 @@
+{
+  "Name": "Trinket Speed",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Wearing a trinket gives you a small speed boost.",
+  "UniqueID": "You.TrinketSpeed",
+  "EntryDll": "TrinketSpeed.dll",
+  "MinimumApiVersion": "4.1.0"
+}

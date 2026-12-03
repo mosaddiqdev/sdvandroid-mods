@@ -120,3 +120,8 @@ jobs:
           path: dist/AllSeasonSeeds.zip
           archive: false
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/TrinketSpeed.zip
+          archive: false
+          if-no-files-found: error
