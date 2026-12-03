@@ -79,6 +79,8 @@ public class ModEntry : Mod
             helper.WriteConfig(this.config);
         }
 
+        CraftSpeed.Apply(this.ModManifest.UniqueID, this.Monitor);
+        SavedLayout.Restore(this.config, helper, this.Monitor);   // buttons stay where they were, even after the mod is replaced
         ToolbarInEditor.Apply(this.ModManifest.UniqueID, this.Monitor);
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
@@ -342,7 +344,13 @@ public class ModEntry : Mod
         };
 
         Game1.playSound("bigSelect");
-        Game1.activeClickableMenu = new LayoutMenu(items, this.ResetLayout, () => this.Helper.WriteConfig(this.config));
+        Game1.activeClickableMenu = new LayoutMenu(items, this.ResetLayout, this.SaveConfig);
+    }
+
+    private void SaveConfig()
+    {
+        this.Helper.WriteConfig(this.config);
+        SavedLayout.Save(this.config, this.Helper, this.Monitor);
     }
 
     private void ResetLayout()
@@ -453,7 +461,7 @@ public class ModEntry : Mod
 
         menu.Register(this.ModManifest,
             reset: () => this.config = new ModConfig { ConfigVersion = CurrentConfigVersion },
-            save: () => this.Helper.WriteConfig(this.config));
+            save: this.SaveConfig);
         menu.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v, () => "Open storage key");
         menu.AddTextOption(this.ModManifest, () => this.config.KeyOpens, v => this.config.KeyOpens = v, () => "Open key shows",
             () => "Last chest used opens it straight away. List of chests lets you pick one.",

@@ -24,8 +24,15 @@ namespace StardewModdingAPI
         IGameContentHelper GameContent { get; }
         IInputHelper Input { get; }
         IModRegistry ModRegistry { get; }
+        IDataHelper Data { get; }
         TConfig ReadConfig<TConfig>() where TConfig : class, new();
         void WriteConfig<TConfig>(TConfig config) where TConfig : class, new();
+    }
+
+    public interface IDataHelper
+    {
+        TModel? ReadGlobalData<TModel>(string key) where TModel : class;
+        void WriteGlobalData<TModel>(string key, TModel? data) where TModel : class;
     }
 
     public interface IGameContentHelper : IModLinked

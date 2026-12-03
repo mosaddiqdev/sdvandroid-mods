@@ -1,4 +1,4 @@
-# Chest Pocket 1.15.0
+# Chest Pocket 1.15.1
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -30,6 +30,8 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 
 Crafting and cooking use items from your chests and fridge as well as your bag. Turn it off in Generic Mod Config Menu ("Craft from chests"), or choose "Craft from": **This place** (chests in the room you are in) or **Everywhere**. Chests you hid, and chests another player has open, are skipped.
 
+Crafting stays smooth with many chests: the screen remembers the chest contents for a fraction of a second instead of re-counting them on every frame. The game's amount slider also counts the chests, so it shows when your ingredients are in them.
+
 ## Quick Stash
 Press **Q** (change it in Generic Mod Config Menu; on a phone, add the key with Custom Keys). Bag items move into
 chests which **already hold the same item**. You can also press it on the bag screen.
@@ -48,6 +50,9 @@ one; what fits nowhere stays in the bag.
 - **Mix qualities**: on by default.
 - **Keep my toolbar**: off by default.
 - To keep one chest out of it, hide that chest in the edit screen. The SMAPI log lists where each item went.
+
+## Button positions are kept
+Where you put the buttons (and which ones are shown) is also saved in SMAPI's own data folder, not only in the mod's config.json. If you remove the mod to install a new version, the buttons come back where they were.
 
 ## Edit screen
 Name, group, order (lower numbers are listed first, after favorites), favorite, hidden and reset.
