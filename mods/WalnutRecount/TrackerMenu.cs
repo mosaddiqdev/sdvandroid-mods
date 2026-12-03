@@ -16,7 +16,7 @@ internal class TrackerMenu : IClickableMenu
 
     private sealed record Line(Kind Kind, string Text, string Detail, string Count, bool Done, string? WayKey, bool Expandable, bool Open);
 
-    private const int Margin = 8, Pad = 22, RowHeight = 60, Gap = 8, ButtonHeight = 52;
+    private const int Margin = 8, Pad = 22, RowHeight = 76, Gap = 8, ButtonHeight = 52;
 
     private readonly Action recount, toggleMarkers;
     private readonly Func<bool> markersOn;
@@ -92,14 +92,14 @@ internal class TrackerMenu : IClickableMenu
 
     private int VisibleRows => Math.Max(1, this.list.Height / RowHeight);
     private Rectangle CloseArea => new(this.panel.Right - Pad - 56, this.panel.Y + Pad - 6, 56, 56);
-    private Rectangle BarArea => new(this.panel.X + Pad, this.panel.Y + 94, Math.Min(360, this.panel.Width / 3), 22);
+    private Rectangle BarArea => new(this.panel.X + Pad, this.panel.Y + 94, Math.Min(360, this.panel.Width / 3), 24);
     private int NoteWidth => Math.Max(120, this.CloseArea.X - (this.BarArea.Right + 12) - 8);
-    private int ChipsTop => this.panel.Y + 128;
+    private int ChipsTop => this.panel.Y + 134;
     private Rectangle AllArea => new(this.list.X, this.ChipsTop, 110, ButtonHeight);
     private Rectangle MissingArea => new(this.AllArea.Right + Gap, this.ChipsTop, 220, ButtonHeight);
     private Rectangle MarkersArea => new(this.MissingArea.Right + Gap, this.ChipsTop, 230, ButtonHeight);
     private Rectangle RecountArea => new(this.panel.Right - Pad - 180, this.ChipsTop, 180, ButtonHeight);
-    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.firstRow) * RowHeight, this.list.Width, RowHeight - 6);
+    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.firstRow) * RowHeight, this.list.Width, RowHeight - 10);
 
     /*********
     ** Input
@@ -229,9 +229,12 @@ internal class TrackerMenu : IClickableMenu
         if (fill > 0)
             Ui.Fill(b, new Rectangle(bar.X + 4, bar.Y + 4, fill, bar.Height - 8), Theme.Gold);
         string summary = found >= Walnuts.Total ? "All 130 found" : $"{found} of {Walnuts.Total} found, {Walnuts.Total - found} to go";
-        Ui.Text(b, new Rectangle(bar.Right + 12, bar.Y - 4, this.NoteWidth, 30), summary, Theme.Text, bold: true, scale: 0.9f);
+        Ui.Text(b, new Rectangle(bar.Right + 14, bar.Y - 4, 340, 30), summary, Theme.Text, bold: true, scale: 0.95f);
         if (counter != found)
-            Ui.Text(b, new Rectangle(bar.Right + 12, bar.Y + 22, this.NoteWidth, 26), $"The game's own counter says {counter}. Tap Recount.", Theme.Danger, scale: 0.8f);
+        {
+            int noteLeft = bar.Right + 14 + 340;
+            Ui.Text(b, new Rectangle(noteLeft, bar.Y - 4, Math.Max(100, this.CloseArea.X - noteLeft - 8), 30), $"Game counter says {counter}: tap Recount", Theme.Danger, scale: 0.8f, right: true);
+        }
 
         // filter and recount
         Chip(b, this.AllArea, "All", !this.missingOnly);
@@ -269,19 +272,21 @@ internal class TrackerMenu : IClickableMenu
             switch (line.Kind)
             {
                 case Kind.Area:
-                    SpriteText.drawString(b, line.Text, row.X + 6, row.Y + 8);
-                    SpriteText.drawString(b, line.Count, row.Right - 6 - SpriteText.getWidthOfString(line.Count), row.Y + 8);
+                    SpriteText.drawString(b, line.Text, row.X + 6, row.Y + 16);
+                    SpriteText.drawString(b, line.Count, row.Right - 6 - SpriteText.getWidthOfString(line.Count), row.Y + 16);
                     Ui.Fill(b, new Rectangle(row.X, row.Bottom - 2, row.Width, 3), Theme.Border);
                     break;
 
                 case Kind.Way:
+                    // unfinished rows are the bright orange game box; finished ones fade back into the panel
                     IClickableMenu.drawTextureBox(b, Game1.mouseCursors, new Rectangle(256, 256, 10, 10), row.X, row.Y, row.Width, row.Height,
-                        line.Done ? new Color(196, 236, 160) : Color.White, 4f, false);
-                    Ui.Check(b, row.X + 16, row.Center.Y - 18, line.Done);
+                        line.Done ? Color.White * 0.4f : Color.White, 4f, false);
+                    Ui.Check(b, row.X + 18, row.Center.Y - 18, line.Done);
                     int right = row.Right - 130 - (line.Expandable ? 40 : 0);
-                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 4, right - row.X - 64, 26), line.Text, text, bold: true);
-                    Ui.Text(b, new Rectangle(row.X + 64, row.Y + 28, right - row.X - 64, 22), line.Detail, Theme.Muted, scale: 0.74f);
-                    Ui.Text(b, new Rectangle(row.Right - 130 - (line.Expandable ? 40 : 0), row.Y, 112, row.Height), line.Count, text, bold: true, right: true);
+                    Ui.Text(b, new Rectangle(row.X + 70, row.Y + 8, right - row.X - 70, 30), line.Text, Theme.Text, bold: true);
+                    Ui.Text(b, new Rectangle(row.X + 70, row.Y + 38, right - row.X - 70, 24), line.Detail, Theme.Muted, scale: 0.78f);
+                    Ui.Text(b, new Rectangle(row.Right - 130 - (line.Expandable ? 40 : 0), row.Y, 112, row.Height), line.Count,
+                        line.Done ? new Color(30, 110, 40) : Theme.Text, bold: true, right: true);
                     if (line.Expandable)
                         Ui.IconButton(b, new Rectangle(row.Right - 48, row.Y, 36, row.Height), line.Open ? Icon.Up : Icon.Down, Theme.Muted, 24);
                     break;
