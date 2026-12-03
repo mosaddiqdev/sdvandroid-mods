@@ -11,6 +11,7 @@ internal sealed class Part
     public required string Label { get; init; }
     public required int Value { get; init; }
     public required int Found { get; init; }
+    public string? Key { get; init; }   // the game's name for a one-off spot
     public bool Done => this.Found >= this.Value;
 }
 
@@ -43,7 +44,7 @@ internal static class Walnuts
 
     // one-off spot
     private static Part Spot(string label, string key, int value = 1) =>
-        new() { Label = label, Value = value, Found = Has(key) ? value : 0 };
+        new() { Label = label, Value = value, Found = Has(key) ? value : 0, Key = key };
 
     // a spot named by the tile in its key, like "Bush_IslandWest_104_3"
     private static Part Tile(string key)
@@ -131,6 +132,30 @@ internal static class Walnuts
             Make(A(south), "Dig spots", "Hidden spots, open once the resort is built.",
                 Tile("Buried_IslandSouthEastCave_36_26"), Tile("Buried_IslandSouthEast_25_17"))
         };
+    }
+
+    /// <summary>A bush or dig spot nobody has found yet, on a named map.</summary>
+    internal readonly record struct Marker(string Location, int X, int Y);
+
+    /// <summary>The unfound bushes and dig spots which are in the given place. Their keys read like "Bush_IslandWest_104_3".</summary>
+    public static List<Marker> UnfoundSpots(string location)
+    {
+        var spots = new List<Marker>();
+        foreach (Way way in Build())
+        {
+            foreach (Part part in way.Parts)
+            {
+                if (part.Done || part.Key == null)
+                    continue;
+                string[] p = part.Key.Split('_');
+                if (p.Length < 4 || (p[0] != "Bush" && p[0] != "Buried"))
+                    continue;
+                string place = string.Join("_", p.Skip(1).Take(p.Length - 3));
+                if (place == location && int.TryParse(p[^2], out int x) && int.TryParse(p[^1], out int y))
+                    spots.Add(new Marker(place, x, y));
+            }
+        }
+        return spots;
     }
 
     public static int FoundTotal(IEnumerable<Way> ways) => ways.Sum(w => w.Found);

@@ -18,7 +18,8 @@ internal class TrackerMenu : IClickableMenu
 
     private const int Margin = 8, Pad = 22, RowHeight = 60, Gap = 8, ButtonHeight = 52;
 
-    private readonly Action recount;
+    private readonly Action recount, toggleMarkers;
+    private readonly Func<bool> markersOn;
     private readonly Func<bool> fingerDown;
     private readonly TouchScroll touch = new();
     private readonly HashSet<string> open = new();
@@ -30,10 +31,12 @@ internal class TrackerMenu : IClickableMenu
     private Rectangle panel, list;
     private MobileScrollbar? scrollbar;
 
-    public TrackerMenu(Action recount, Func<bool> fingerDown)
+    public TrackerMenu(Action recount, Func<bool> fingerDown, Func<bool> markersOn, Action toggleMarkers)
         : base(0, 0, UiView.Rect.Width, UiView.Rect.Height)
     {
         this.recount = recount;
+        this.markersOn = markersOn;
+        this.toggleMarkers = toggleMarkers;
         this.fingerDown = fingerDown;
         this.Layout();
         this.Reload();
@@ -94,6 +97,7 @@ internal class TrackerMenu : IClickableMenu
     private int ChipsTop => this.panel.Y + 128;
     private Rectangle AllArea => new(this.list.X, this.ChipsTop, 110, ButtonHeight);
     private Rectangle MissingArea => new(this.AllArea.Right + Gap, this.ChipsTop, 220, ButtonHeight);
+    private Rectangle MarkersArea => new(this.MissingArea.Right + Gap, this.ChipsTop, 230, ButtonHeight);
     private Rectangle RecountArea => new(this.panel.Right - Pad - 180, this.ChipsTop, 180, ButtonHeight);
     private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.firstRow) * RowHeight, this.list.Width, RowHeight - 6);
 
@@ -178,6 +182,12 @@ internal class TrackerMenu : IClickableMenu
             this.Rebuild();
             return;
         }
+        if (this.MarkersArea.Contains(p))
+        {
+            this.toggleMarkers();
+            Game1.playSound("smallSelect");
+            return;
+        }
         if (this.RecountArea.Contains(p))
         {
             this.recount();
@@ -226,6 +236,7 @@ internal class TrackerMenu : IClickableMenu
         // filter and recount
         Chip(b, this.AllArea, "All", !this.missingOnly);
         Chip(b, this.MissingArea, "Missing only", this.missingOnly);
+        GameButton(b, this.MarkersArea, this.markersOn() ? "Markers: on" : "Markers: off", this.markersOn() ? new Color(255, 232, 140) : Color.White);
         GameButton(b, this.RecountArea, "Recount", new Color(255, 232, 140));
 
         this.DrawList(b);

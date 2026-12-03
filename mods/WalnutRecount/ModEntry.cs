@@ -28,6 +28,8 @@ public class ModEntry : Mod
         };
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
         helper.Events.Display.RenderedHud += this.OnRenderedHud;
+        helper.Events.Display.RenderedWorld += this.OnRenderedWorld;
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.spots.Clear();
     }
 
     private const int BaseSize = 80, Spacing = 8;
@@ -70,6 +72,73 @@ public class ModEntry : Mod
         }
     }
 
+    private void ToggleMarkers()
+    {
+        this.config.ShowMarkers = !this.config.ShowMarkers;
+        this.Helper.WriteConfig(this.config);
+        this.spotsFor = null;   // look again at once
+    }
+
+    /*********
+    ** Markers on the unfound bushes and dig spots
+    *********/
+    private List<Walnuts.Marker> spots = new();
+    private GameLocation? spotsFor;
+    private int spotsAge;
+
+    private void OnRenderedWorld(object? sender, RenderedWorldEventArgs e)
+    {
+        if (!this.config.ShowMarkers || !Context.IsWorldReady || Game1.currentLocation == null)
+            return;
+
+        try
+        {
+            // look again when you change place, and now and then as walnuts get found
+            if (Game1.currentLocation != this.spotsFor || ++this.spotsAge > 120)
+            {
+                this.spotsFor = Game1.currentLocation;
+                this.spotsAge = 0;
+                this.spots = Walnuts.UnfoundSpots(Game1.currentLocation.Name);
+            }
+            if (this.spots.Count == 0)
+                return;
+
+            SpriteBatch b = e.SpriteBatch;
+            var view = Game1.viewport;
+            float zoom = Math.Max(0.1f, Math.Min(1f, Game1.options.zoomLevel));
+            float wide = Game1.graphics.GraphicsDevice.Viewport.Width / zoom + 128, high = Game1.graphics.GraphicsDevice.Viewport.Height / zoom + 128;
+            Point me = Game1.player.TilePoint;
+            int range = this.config.MarkerRange;
+            var walnut = ItemRegistry.GetDataOrErrorItem("(O)73");
+            float t = (Game1.ticks % 90) / 90f, bob = (float)Math.Sin(Game1.ticks / 12.0) * 6f;
+
+            foreach (var spot in this.spots)
+            {
+                if (range > 0 && Math.Max(Math.Abs(spot.X - me.X), Math.Abs(spot.Y - me.Y)) > range)
+                    continue;
+                int x = spot.X * 64 - view.X, y = spot.Y * 64 - view.Y;
+                if (x < -96 || y < -96 || x > wide || y > high)
+                    continue;
+
+                // a ring which grows and fades, like a radar ping, around the tile
+                int grow = (int)(t * 40);
+                Color gold = new Color(255, 214, 40) * (1f - t);
+                var ring = new Rectangle(x - grow, y - grow, 64 + grow * 2, 64 + grow * 2);
+                b.Draw(Game1.staminaRect, new Rectangle(ring.X, ring.Y, ring.Width, 4), gold);
+                b.Draw(Game1.staminaRect, new Rectangle(ring.X, ring.Bottom - 4, ring.Width, 4), gold);
+                b.Draw(Game1.staminaRect, new Rectangle(ring.X, ring.Y + 4, 4, ring.Height - 8), gold);
+                b.Draw(Game1.staminaRect, new Rectangle(ring.Right - 4, ring.Y + 4, 4, ring.Height - 8), gold);
+
+                // and a walnut floating over it
+                b.Draw(walnut.GetTexture(), new Rectangle(x + 8, (int)(y - 44 + bob), 48, 48), walnut.GetSourceRect(), Color.White);
+            }
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.LogOnce("Couldn't draw the walnut markers: " + ex.Message, LogLevel.Warn);
+        }
+    }
+
     private void OpenTracker()
     {
         if (!Context.IsWorldReady || Game1.activeClickableMenu != null)
@@ -77,7 +146,9 @@ public class ModEntry : Mod
         Game1.playSound("bigSelect");
         Game1.activeClickableMenu = new TrackerMenu(
             () => this.Recount(quiet: false),
-            () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft));
+            () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft),
+            () => this.config.ShowMarkers,
+            this.ToggleMarkers);
     }
 
     [EventPriority(EventPriority.High)]
@@ -111,6 +182,8 @@ public class ModEntry : Mod
             this.Recount(quiet: false);
         else if (e.Button == this.config.TrackerKey && e.Button != SButton.None)
             this.OpenTracker();
+        else if (e.Button == this.config.MarkerKey && e.Button != SButton.None && Game1.activeClickableMenu == null)
+            this.ToggleMarkers();
     }
 
     private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
@@ -123,6 +196,12 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.recountNow, v => this.recountNow = v,
             () => "Recount golden walnuts now",
             () => "Turn this on, then save and close the menu. The game recounts your golden walnuts and shows the answer on screen. It switches itself off again.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowMarkers, v => this.config.ShowMarkers = v,
+            () => "Mark unfound walnuts", () => "Show a pulsing ring and a floating walnut over bushes and dig spots which still hold a golden walnut, when you are near them. Puzzles and quests are not marked.");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.MarkerRange, v => this.config.MarkerRange = v,
+            () => "Marker range", () => "How many tiles away a marker shows. 0 = everywhere in the place you are in.", min: 0, max: 60, interval: 2);
+        gmcm.AddKeybind(this.ModManifest, () => this.config.MarkerKey, v => this.config.MarkerKey = v,
+            () => "Marker key", () => "A key which turns the markers on and off. None = off. Custom Keys can press it for you.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowTrackerButton, v => this.config.ShowTrackerButton = v,
             () => "Tracker button", () => "A button with a list on it, on the game screen. Tap it to see every golden walnut source and what you have found.");
         gmcm.AddKeybind(this.ModManifest, () => this.config.TrackerKey, v => this.config.TrackerKey = v,

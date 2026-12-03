@@ -1,4 +1,4 @@
-# Walnut Tracker 2.1.0
+# Walnut Tracker 2.2.0
 
 Every golden walnut source in one list, with how many you have and a tick when it is done. Also fixes a wrong walnut count and can
 give free walnuts.
@@ -23,6 +23,9 @@ Bushes and dig spots are named by their tile (for example "Bush at tile 104, 3")
 - **Plus button**: gives free golden walnuts to spend (host only). A recount keeps them.
 
 All three stack under each other; move, resize or hide them in Generic Mod Config Menu.
+
+## Markers (off by default)
+Turn on **Mark unfound walnuts** in GMCM, press the optional **Marker key**, or tap the **Markers** chip in the tracker. Bushes and dig spots which still hold a walnut get a pulsing gold ring and a floating walnut when you are within **Marker range** tiles (0 = the whole place). Puzzles and quests are not marked. Not tested on a phone yet.
 
 ## Good to know
 

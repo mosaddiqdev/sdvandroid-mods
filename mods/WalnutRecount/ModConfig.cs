@@ -7,6 +7,11 @@ public class ModConfig
     /// <summary>Recount at the start of every day. Off by default: a recount is only needed once if the count is wrong.</summary>
     public bool RecountEachDay { get; set; }
 
+    /// <summary>Mark bushes and dig spots which still hold a walnut when you are near them.</summary>
+    public bool ShowMarkers { get; set; }
+    public int MarkerRange { get; set; } = 12;   // tiles; 0 = the whole place
+    public SButton MarkerKey { get; set; } = SButton.None;
+
     /// <summary>A button which opens the walnut tracker.</summary>
     public bool ShowTrackerButton { get; set; } = true;
 
