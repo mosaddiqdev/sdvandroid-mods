@@ -17,10 +17,16 @@ public class ModEntry : Mod
     private static readonly Regex PlantName = new(@"^(TerrainFeatures/(grass|hoeDirt\w*|mushroom_tree|tree\d+_(spring|summer|fall|winter)(_\w+)?)|TileSheets/bushes)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private ModConfig config = new();
+    private readonly System.Collections.Generic.HashSet<string> done = new();
+    private bool told;
 
     public override void Entry(IModHelper helper)
     {
         this.config = helper.ReadConfig<ModConfig>();
+        this.Monitor.Log(this.config.Enabled
+            ? $"Valley Tint is ON: look '{this.config.Look}', strength {this.config.Strength}%, ground {(this.config.Ground ? "yes" : "no")}, grass and trees {(this.config.Plants ? "yes" : "no")}. Each picture is logged as it is recoloured."
+            : "Valley Tint is OFF in its settings, so nothing is recoloured.", LogLevel.Info);
+        helper.Events.GameLoop.DayStarted += this.OnDayStarted;
         helper.Events.Content.AssetRequested += this.OnAssetRequested;
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
     }
@@ -43,13 +49,27 @@ public class ModEntry : Mod
         {
             try
             {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
                 Tint.Apply(asset.AsImage().Data, this.CurrentLook(), Math.Clamp(this.config.Strength, 0, 100) / 100f);
+                this.done.Add(name);
+                this.Monitor.Log($"Valley Tint recoloured {name} ({this.config.Look}, {watch.ElapsedMilliseconds} ms).", LogLevel.Info);
             }
             catch (Exception ex)
             {
                 this.Monitor.LogOnce($"Couldn't recolour {name}, so it keeps the game's colours: {ex.Message}", LogLevel.Warn);
             }
         }, AssetEditPriority.Late);
+    }
+
+    private void OnDayStarted(object? sender, DayStartedEventArgs e)
+    {
+        if (!this.config.ShowMessage || this.told)
+            return;
+        this.told = true;
+        string text = !this.config.Enabled ? "Valley Tint is off"
+            : this.done.Count > 0 ? $"Valley Tint: {this.done.Count} pictures recoloured ({this.config.Look})"
+            : "Valley Tint is on, but nothing was recoloured yet";
+        StardewValley.Game1.addHUDMessage(new StardewValley.HUDMessage(text, StardewValley.HUDMessage.newQuest_type));
     }
 
     /// <summary>Make the game load the pictures again, so a change shows without restarting.</summary>
@@ -73,7 +93,7 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Enabled, v => this.config.Enabled = v,
             () => "Recolour the world", () => "Turn all of it off to get the game's own colours back.");
         gmcm.AddTextOption(this.ModManifest, () => this.config.Look, v => this.config.Look = v,
-            () => "Look", () => "Toned Down: the game's colours, less bright. Earthy: calm and brown. Soft: pastel. Vibrant: stronger colours. Dusk: cooler and darker. Custom: use the two sliders below.",
+            () => "Look", () => "Natural: the game's colours, only the loudest greens and brightest whites calmed. Toned Down: everything a little less colourful and bright. Earthy: calm and brown. Soft: pastel. Vibrant: stronger colours. Dusk: cooler and darker. Custom: use the two sliders below.",
             allowedValues: Array.ConvertAll(Look.All, p => p.Name).Append("Custom").ToArray());
         gmcm.AddNumberOption(this.ModManifest, () => this.config.Saturation, v => this.config.Saturation = v,
             () => "Custom: colour strength", () => "Only for the Custom look. 100 = the game's own, lower = more grey.", min: 40, max: 130, interval: 5,
@@ -84,6 +104,8 @@ public class ModEntry : Mod
         gmcm.AddNumberOption(this.ModManifest, () => this.config.Strength, v => this.config.Strength = v,
             () => "Strength", () => "0 = the game's colours, 100 = the full look.", min: 0, max: 100, interval: 5,
             formatValue: v => v + "%");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowMessage, v => this.config.ShowMessage = v,
+            () => "Say what was recoloured", () => "A message when the first day starts, to show it is working. The SMAPI log always lists every recoloured picture.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Ground, v => this.config.Ground = v,
             () => "Ground and town", () => "Paths, cliffs, the town and the beach.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Plants, v => this.config.Plants = v,

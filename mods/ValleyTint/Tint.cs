@@ -5,11 +5,14 @@ using Microsoft.Xna.Framework.Graphics;
 namespace ValleyTint;
 
 /// <summary>A look is a small change of hue, colour strength and brightness, applied to the game's own pictures.</summary>
-internal readonly record struct Look(string Name, float HueShift, float Saturation, float Brightness)
+/// <param name="Vibrance">Extra toning down of the strongest colours (0 = none). Pale colours barely change.</param>
+/// <param name="Highlights">Extra darkening of the brightest colours (0 = none), so whites and bright greens glare less.</param>
+internal readonly record struct Look(string Name, float HueShift, float Saturation, float Brightness, float Vibrance = 0f, float Highlights = 0f)
 {
     public static readonly Look[] All =
     {
-        new("Toned Down", 0f, 0.84f, 0.94f), // the game's own colours, just less bright; no change of hue
+        new("Natural", 0f, 0.95f, 1.00f, 0.30f, 0.06f), // the game's colours; only the loudest greens and brightest whites are calmed
+        new("Toned Down", 0f, 0.84f, 0.94f), // everything a little less colourful and less bright; no change of hue
         new("Earthy",  6f, 0.78f, 0.97f),   // calmer, browner greens
         new("Soft",    0f, 0.70f, 1.07f),   // pastel
         new("Vibrant", 0f, 1.25f, 1.00f),
@@ -39,8 +42,8 @@ internal static class Tint
 
             (float h, float s, float v) = ToHsv(r, g, b);
             h = (h + look.HueShift / 360f + 1f) % 1f;
-            s = Math.Clamp(s * look.Saturation, 0f, 1f);
-            v = Math.Clamp(v * look.Brightness, 0f, 1f);
+            s = Math.Clamp(s * (1f - look.Vibrance * s) * look.Saturation, 0f, 1f);
+            v = Math.Clamp(v * look.Brightness * (1f - look.Highlights * v * v), 0f, 1f);
             (float r2, float g2, float b2) = FromHsv(h, s, v);
 
             r = MathHelper.Lerp(r, r2, strength);
