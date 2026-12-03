@@ -1,7 +1,7 @@
 {
   "Name": "Valley Tint",
   "Author": "You",
-  "Version": "1.0.0",
+  "Version": "1.1.0",
   "Description": "Recolours the outdoor world (ground, grass, trees, bushes) by shifting the game's own colours. No pictures are included.",
   "UniqueID": "You.ValleyTint",
   "EntryDll": "ValleyTint.dll",

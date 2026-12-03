@@ -1,4 +1,4 @@
-# Valley Tint 1.0.0
+# Valley Tint 1.1.0
 
 Recolours the outdoor world: ground, paths, the town and beach, grass, tilled soil, trees and bushes.
 
@@ -7,7 +7,7 @@ and nothing is copied from any recolour mod.
 
 In Generic Mod Config Menu:
 
-- **Look**: Earthy (calm, brown), Soft (pastel), Vibrant, or Dusk (cooler, darker).
+- **Look**: **Toned Down** (the default: the game's own colours, a little less bright, no change of hue), Earthy, Soft, Vibrant, Dusk, or Custom (two sliders: colour strength and brightness).
 - **Strength**: 0 is the game's colours, 100 is the full look.
 - **Ground and town** and **Grass and trees** can be turned on or off on their own.
 - **Recolour the world** turns it all off.

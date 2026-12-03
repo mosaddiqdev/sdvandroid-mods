@@ -9,6 +9,7 @@ internal readonly record struct Look(string Name, float HueShift, float Saturati
 {
     public static readonly Look[] All =
     {
+        new("Toned Down", 0f, 0.84f, 0.94f), // the game's own colours, just less bright; no change of hue
         new("Earthy",  6f, 0.78f, 0.97f),   // calmer, browner greens
         new("Soft",    0f, 0.70f, 1.07f),   // pastel
         new("Vibrant", 0f, 1.25f, 1.00f),

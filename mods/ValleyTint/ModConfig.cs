@@ -4,8 +4,12 @@ public class ModConfig
 {
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Earthy, Soft, Vibrant or Dusk.</summary>
-    public string Look { get; set; } = "Earthy";
+    /// <summary>Toned Down, Earthy, Soft, Vibrant, Dusk or Custom.</summary>
+    public string Look { get; set; } = "Toned Down";
+
+    /// <summary>Used by the Custom look: colour strength and brightness, in percent (100 = the game's own).</summary>
+    public int Saturation { get; set; } = 85;
+    public int Brightness { get; set; } = 94;
 
     /// <summary>How far to go from the game's colours to the look, 0 to 100 percent.</summary>
     public int Strength { get; set; } = 100;

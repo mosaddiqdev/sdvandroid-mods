@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text.RegularExpressions;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -24,6 +25,10 @@ public class ModEntry : Mod
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
     }
 
+    private Look CurrentLook() => this.config.Look.Equals("Custom", StringComparison.OrdinalIgnoreCase)
+        ? new Look("Custom", 0f, Math.Clamp(this.config.Saturation, 0, 200) / 100f, Math.Clamp(this.config.Brightness, 50, 150) / 100f)
+        : Look.Find(this.config.Look);
+
     private bool Wanted(string name) =>
         this.config.Enabled && ((this.config.Ground && GroundName.IsMatch(name)) || (this.config.Plants && PlantName.IsMatch(name)));
 
@@ -38,7 +43,7 @@ public class ModEntry : Mod
         {
             try
             {
-                Tint.Apply(asset.AsImage().Data, Look.Find(this.config.Look), Math.Clamp(this.config.Strength, 0, 100) / 100f);
+                Tint.Apply(asset.AsImage().Data, this.CurrentLook(), Math.Clamp(this.config.Strength, 0, 100) / 100f);
             }
             catch (Exception ex)
             {
@@ -68,8 +73,14 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Enabled, v => this.config.Enabled = v,
             () => "Recolour the world", () => "Turn all of it off to get the game's own colours back.");
         gmcm.AddTextOption(this.ModManifest, () => this.config.Look, v => this.config.Look = v,
-            () => "Look", () => "Earthy: calm and brown. Soft: pastel. Vibrant: stronger colours. Dusk: cooler and darker.",
-            allowedValues: Array.ConvertAll(Look.All, p => p.Name));
+            () => "Look", () => "Toned Down: the game's colours, less bright. Earthy: calm and brown. Soft: pastel. Vibrant: stronger colours. Dusk: cooler and darker. Custom: use the two sliders below.",
+            allowedValues: Array.ConvertAll(Look.All, p => p.Name).Append("Custom").ToArray());
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.Saturation, v => this.config.Saturation = v,
+            () => "Custom: colour strength", () => "Only for the Custom look. 100 = the game's own, lower = more grey.", min: 40, max: 130, interval: 5,
+            formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.Brightness, v => this.config.Brightness = v,
+            () => "Custom: brightness", () => "Only for the Custom look. 100 = the game's own, lower = darker.", min: 70, max: 120, interval: 2,
+            formatValue: v => v + "%");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.Strength, v => this.config.Strength = v,
             () => "Strength", () => "0 = the game's colours, 100 = the full look.", min: 0, max: 100, interval: 5,
             formatValue: v => v + "%");
