@@ -33,6 +33,8 @@ namespace StardewModdingAPI
     {
         TModel? ReadGlobalData<TModel>(string key) where TModel : class;
         void WriteGlobalData<TModel>(string key, TModel? data) where TModel : class;
+        TModel? ReadSaveData<TModel>(string key) where TModel : class;
+        void WriteSaveData<TModel>(string key, TModel? data) where TModel : class;
     }
 
     public interface IGameContentHelper : IModLinked

@@ -1,0 +1,12 @@
+{
+  "Name": "Gift Planner",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Plan loved gifts for every villager from the items in your chests, and have them given on the next mornings. Made for Qi's Kindness (50 loved gifts in a week).",
+  "UniqueID": "You.GiftPlanner",
+  "EntryDll": "GiftPlanner.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
