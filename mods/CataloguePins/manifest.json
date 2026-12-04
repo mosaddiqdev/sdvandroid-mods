@@ -1,0 +1,12 @@
+{
+  "Name": "Catalogue Pins",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Pin your favourite furniture, wallpaper and flooring in the catalogues. Pinned items move to the top.",
+  "UniqueID": "You.CataloguePins",
+  "EntryDll": "CataloguePins.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
