@@ -1,7 +1,7 @@
 {
   "Name": "Easy Touch",
   "Author": "You",
-  "Version": "1.2.0",
+  "Version": "1.2.1",
   "Description": "Tap an item to see its details, split stacks, drop items, double tap to move, +/- buttons for buying, selling and crafting and a 12 slot toolbar.",
   "UniqueID": "You.EasyTouch",
   "EntryDll": "EasyTouch.dll",

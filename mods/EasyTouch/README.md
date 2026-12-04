@@ -1,4 +1,4 @@
-# Easy Touch 1.2.0
+# Easy Touch 1.2.1
 
 Easier item screens for Stardew Valley 1.6 on Android with SMAPI.
 

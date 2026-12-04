@@ -15,6 +15,7 @@ internal record Quantity(int Amount, int Max, Rectangle Area, Action<int> Set)
     private static readonly FieldInfo? CraftAmount = typeof(CraftingPage).GetField("quantityToCraft", Hidden);
     private static readonly FieldInfo? CraftMax = typeof(CraftingPage).GetField("quantityWeCanMake", Hidden);
     private static readonly FieldInfo? CraftShown = typeof(CraftingPage).GetField("showQuantitySlider", Hidden);
+    private static readonly FieldInfo? CraftButton = typeof(CraftingPage).GetField("craftButton", Hidden);
     private static readonly FieldInfo? CraftSlider = typeof(CraftingPage).GetField("quantitySlider", Hidden);
 
     public static Quantity? Find()
@@ -69,7 +70,11 @@ internal record Quantity(int Amount, int Max, Rectangle Area, Action<int> Set)
             || CraftAmount?.GetValue(page) is not int amount || CraftMax?.GetValue(page) is not int max || max <= 1)
             return null;
 
-        return new Quantity(Math.Max(1, amount), max, slider.bounds, next =>
+        // the buttons go just above the game's own orange Craft button, not on top of it
+        Rectangle area = CraftButton?.GetValue(page) is Rectangle craft
+            ? new Rectangle(craft.X, craft.Y - 14, craft.Width, craft.Height)
+            : slider.bounds;
+        return new Quantity(Math.Max(1, amount), max, area, next =>
         {
             CraftAmount.SetValue(page, next);
             slider.value = Logic.SliderValue(next, max);
