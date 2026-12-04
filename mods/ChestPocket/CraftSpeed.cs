@@ -20,36 +20,45 @@ internal static class CraftSpeed
 {
     private const int KeepTicks = 20;
 
-    private static List<Item>? list;
+    private static IList<Item>? list;
     private static CraftingPage? owner;
     private static int builtAt;
     private static readonly Dictionary<string, bool> Can = new();
 
     public static void Apply(string id, IMonitor monitor)
     {
-        try
+        var harmony = new Harmony(id + ".craftspeed");
+        int done = 0;
+
+        void Patch(string what, Action patch)
         {
-            var harmony = new Harmony(id + ".craftspeed");
-            var contents = AccessTools.Method(typeof(CraftingPage), "getContainerContents");
-            harmony.Patch(contents,
-                prefix: new HarmonyMethod(typeof(CraftSpeed), nameof(BeforeContents)),
-                postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(AfterContents)));
-            harmony.Patch(AccessTools.Method(typeof(CraftingRecipe), nameof(CraftingRecipe.doesFarmerHaveIngredientsInInventory)),
-                prefix: new HarmonyMethod(typeof(CraftSpeed), nameof(BeforeHave)),
-                postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(AfterHave)));
-            harmony.Patch(AccessTools.Method(typeof(CraftingPage), "CraftSelectedRecipe"),
-                prefix: new HarmonyMethod(typeof(CraftSpeed), nameof(Forget)),
-                postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(Forget)));
-            foreach (string name in new[] { "SelectRecipe", "reset" })
+            try
             {
-                harmony.Patch(AccessTools.Method(typeof(CraftingPage), name),
-                    postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(FixSlider)));
+                patch();
+                done++;
+            }
+            catch (Exception ex)
+            {
+                monitor.Log($"Crafting fix '{what}' was skipped: {ex.Message}", LogLevel.Warn);
             }
         }
-        catch (Exception ex)
+
+        var contents = AccessTools.Method(typeof(CraftingPage), "getContainerContents");
+        Patch("remember the chest contents", () => harmony.Patch(contents,
+            prefix: new HarmonyMethod(typeof(CraftSpeed), nameof(BeforeContents)),
+            postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(AfterContents))));
+        Patch("remember what can be crafted", () => harmony.Patch(AccessTools.Method(typeof(CraftingRecipe), nameof(CraftingRecipe.doesFarmerHaveIngredientsInInventory)),
+            prefix: new HarmonyMethod(typeof(CraftSpeed), nameof(BeforeHave)),
+            postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(AfterHave))));
+        Patch("forget after crafting", () => harmony.Patch(AccessTools.Method(typeof(CraftingPage), "CraftSelectedRecipe"),
+            prefix: new HarmonyMethod(typeof(CraftSpeed), nameof(Forget)),
+            postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(Forget))));
+        foreach (string name in new[] { "SelectRecipe", "reset" })
         {
-            monitor.Log("Couldn't speed up crafting: " + ex.Message, LogLevel.Warn);
+            Patch("amount slider (" + name + ")", () => harmony.Patch(AccessTools.Method(typeof(CraftingPage), name),
+                postfix: new HarmonyMethod(typeof(CraftSpeed), nameof(FixSlider))));
         }
+        monitor.Log($"Crafting fixes applied: {done} of 5.", done == 5 ? LogLevel.Info : LogLevel.Warn);
     }
 
     private static void Forget()
@@ -59,7 +68,7 @@ internal static class CraftSpeed
         Can.Clear();
     }
 
-    private static bool BeforeContents(CraftingPage __instance, ref List<Item> __result)
+    private static bool BeforeContents(CraftingPage __instance, ref IList<Item> __result)
     {
         if (list != null && owner == __instance && Game1.ticks - builtAt >= 0 && Game1.ticks - builtAt < KeepTicks)
         {
@@ -69,7 +78,7 @@ internal static class CraftSpeed
         return true;
     }
 
-    private static void AfterContents(CraftingPage __instance, List<Item>? __result)
+    private static void AfterContents(CraftingPage __instance, IList<Item>? __result)
     {
         if (__result == null || ReferenceEquals(__result, list))
             return;
@@ -104,7 +113,7 @@ internal static class CraftSpeed
             if (page.Field("cooking").GetValue<bool>() || !page.Field("showCraftButton").GetValue<bool>())
                 return;
             var recipe = page.Field("hoverRecipe").GetValue<CraftingRecipe?>();
-            var contents = AccessTools.Method(typeof(CraftingPage), "getContainerContents")?.Invoke(__instance, null) as List<Item>;
+            var contents = AccessTools.Method(typeof(CraftingPage), "getContainerContents")?.Invoke(__instance, null) as IList<Item>;
             if (recipe == null || contents == null || contents.Count == 0)
                 return;
 
