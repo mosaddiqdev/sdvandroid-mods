@@ -1,4 +1,4 @@
-# Morning Meal 1.0.0
+# Morning Meal 1.0.1
 
 Every morning, foods you choose move from your fridge into your bag.
 

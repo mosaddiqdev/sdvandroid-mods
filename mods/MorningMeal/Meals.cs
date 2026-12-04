@@ -124,7 +124,7 @@ internal static class Meals
 
         if (got == wanted)
         {
-            Game1.addHUDMessage(new HUDMessage($"Took {got} {name} from the fridge.") { messageSubject = ItemRegistry.Create(slot.ItemId, got) });
+            // nothing to add: the game already shows the item with its picture when it lands in the bag
         }
         else if (bagFull)
         {
@@ -133,7 +133,7 @@ internal static class Meals
         }
         else if (got > 0)
         {
-            Game1.addHUDMessage(new HUDMessage($"Took {got} of {wanted} {name}. That's all the fridge had.") { messageSubject = ItemRegistry.Create(slot.ItemId, got) });
+            Game1.addHUDMessage(new HUDMessage($"Only {got} of {wanted} {name} was in the fridge."));
         }
         else
         {

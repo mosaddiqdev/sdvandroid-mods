@@ -1,7 +1,7 @@
 {
   "Name": "Morning Meal",
   "Author": "You",
-  "Version": "1.0.0",
+  "Version": "1.0.1",
   "Description": "Every morning, food you choose moves from your fridge into your bag, in the quality you choose.",
   "UniqueID": "You.MorningMeal",
   "EntryDll": "MorningMeal.dll",
