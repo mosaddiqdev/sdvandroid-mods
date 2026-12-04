@@ -598,15 +598,20 @@ internal class BrowserMenu : IClickableMenu
             Rectangle row = this.RowArea(i);
             float opacity = chest.Hidden ? 0.45f : 1f;
 
-            // a painted chest colours its row and the row's edge together
-            if (chest.Tint() is Color paint)
-                Ui.GameBox(b, row, Color.Lerp(Color.White, paint, 0.4f) * 0.85f);
-            else if (this.IsLast(chest) && this.state.Search.Length == 0)
+            // every row is the game's own box, so painted ones are not muddied by the orange. The paint shows as a
+            // coloured tab on the left edge instead.
+            if (this.IsLast(chest) && this.state.Search.Length == 0)
                 Ui.GameBox(b, row, Ui.GoldTint);   // the one used last
             else
                 Ui.GameBox(b, row, Color.White * 0.6f);
+            if (chest.Tint() is Color paint)
+            {
+                var tab = new Rectangle(row.X + 8, row.Y + 10, 14, row.Height - 20);
+                Ui.Fill(b, new Rectangle(tab.X - 2, tab.Y - 2, tab.Width + 4, tab.Height + 4), Theme.Mix(paint, Color.Black, 0.45f) * opacity);
+                Ui.Fill(b, tab, paint * opacity);
+            }
 
-            var tile = new Rectangle(row.X + 12, row.Center.Y - 36, 72, 72);
+            var tile = new Rectangle(row.X + 28, row.Center.Y - 36, 72, 72);
             DrawTile(b, chest, tile, opacity);
 
             var items = chest.Items;
