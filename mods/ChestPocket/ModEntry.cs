@@ -31,6 +31,7 @@ public class ModConfig
     public bool DepositKeepHeld { get; set; }
     public string ButtonOpens { get; set; } = OpenAs.List;     // what the storage button opens
     public string KeyOpens { get; set; } = OpenAs.LastChest;   // what the open key opens
+    public bool LastChestFirst { get; set; }            // the list puts the chest used last on top; off keeps the list steady
     public bool CraftFromChests { get; set; } = true;
     public bool ReplantAfterPicking { get; set; } = true;
     public string CraftReach { get; set; } = Deposit.ReachHere;
@@ -434,7 +435,7 @@ public class ModEntry : Mod
     private void OpenList()
     {
         Game1.activeClickableMenu = new BrowserMenu(this.state, this.Open,
-            () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft), this.lastUsed);
+            () => this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft), this.lastUsed, this.config.LastChestFirst);
     }
 
     private void Open(ChestEntry entry)
@@ -469,6 +470,8 @@ public class ModEntry : Mod
         menu.AddTextOption(this.ModManifest, () => this.config.ButtonOpens, v => this.config.ButtonOpens = v, () => "Storage button shows",
             () => "List of chests lets you pick one. Last chest used opens it straight away.",
             allowedValues: new[] { OpenAs.List, OpenAs.LastChest });
+        menu.AddBoolOption(this.ModManifest, () => this.config.LastChestFirst, v => this.config.LastChestFirst = v, () => "Last chest on top",
+            () => "The chest you used last jumps to the top of the list. Off keeps the list in one steady order.");
         menu.AddKeybind(this.ModManifest, () => this.config.DepositKey, v => this.config.DepositKey = v, () => "Quick Stash key");
         menu.AddTextOption(this.ModManifest, () => this.config.DepositReach, v => this.config.DepositReach = v, () => "Stash into",
             allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });

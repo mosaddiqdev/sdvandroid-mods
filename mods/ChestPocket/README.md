@@ -1,4 +1,4 @@
-# Chest Pocket 1.16.3
+# Chest Pocket 1.17.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -18,7 +18,10 @@ Build: see the repository README. Remove or disable Chests Anywhere so the two d
 - Names, groups and hidden settings from Chests Anywhere are reused.
 
 ## Look
-The screens use the game's own pieces: its button box for buttons, rows, the search box and toggles (gold for the chosen one or the last one used), its pixel font for the title, and its scrollbar for the list. Not tested on a phone yet.
+The screens use the game's own pieces: its button box for buttons, rows, the search box and toggles (gold for the chosen one, or the last one used when Last chest on top is on), its pixel font for the title, and its scrollbar for the list. Not tested on a phone yet.
+
+## List scrolling
+The chest list scrolls smoothly with your finger and keeps gliding after a flick. The list stays in one steady order and keeps its scroll position when you reopen it. If you want the chest you used last to jump to the top (and show in gold), turn on **Last chest on top** in Generic Mod Config Menu or `config.json` (`LastChestFirst`). Not tested on a phone yet.
 
 ## Screen buttons
 - **Quick Stash** (a Junimo holding a chest, shown by default): tap it to stash.

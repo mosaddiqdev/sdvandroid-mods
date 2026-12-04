@@ -17,7 +17,8 @@ internal class BrowserState
     public bool FavoritesOnly;
     public bool ShowHidden;
     public string Search = "";
-    public int FirstRow, FirstGroup;
+    public float Scroll;   // pixels from the top of the list
+    public int FirstGroup;
 }
 
 /// <summary>The full-screen chest list. It's a normal game menu, so the game itself reports where taps land.</summary>
@@ -30,6 +31,8 @@ internal class BrowserMenu : IClickableMenu
     private readonly BrowserState state;
     private readonly Action<ChestEntry> open;
     private readonly Func<bool> fingerDown;
+    private readonly bool lastFirst;   // move the chest used last to the top
+    private float flingSpeed;
     private readonly object? lastUsed;   // the storage used before this list was opened
     private readonly TouchScroll touch = new();
     private readonly List<(Rectangle Area, Action<SpriteBatch>? Draw, Action Tap)> buttons = new();
@@ -50,13 +53,14 @@ internal class BrowserMenu : IClickableMenu
     private Action<string>? apply;
     private string typed = "";
 
-    public BrowserMenu(BrowserState state, Action<ChestEntry> open, Func<bool> fingerDown, object? lastUsed = null)
+    public BrowserMenu(BrowserState state, Action<ChestEntry> open, Func<bool> fingerDown, object? lastUsed = null, bool lastFirst = false)
         : base(0, 0, UiView.Rect.Width, UiView.Rect.Height)
     {
         this.state = state;
         this.open = open;
         this.fingerDown = fingerDown;
         this.lastUsed = lastUsed;
+        this.lastFirst = lastFirst;
         this.Refresh();
     }
 
@@ -110,15 +114,14 @@ internal class BrowserMenu : IClickableMenu
         }
         else
         {
-            // the chest used last goes first, so "the same one again" is always the top row
-            this.shown = visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group))
-                .OrderByDescending(p => this.IsLast(p))
-                .ToList();
+            // the order stays put; only if asked does the chest used last go first
+            var chests = visible.Where(p => (!this.state.FavoritesOnly || p.Favorite) && (this.state.Group == null || p.Group == this.state.Group));
+            this.shown = (this.lastFirst ? chests.OrderByDescending(p => this.IsLast(p)) : chests.OrderBy(p => 0)).ToList();
         }
         this.Layout();
     }
 
-    private bool IsLast(ChestEntry chest) => this.lastUsed != null && chest.Key == this.lastUsed;
+    private bool IsLast(ChestEntry chest) => this.lastFirst && this.lastUsed != null && chest.Key == this.lastUsed;
 
     /// <summary>The line under the title: how much there is, or how much a search found.</summary>
     private string Summary()
@@ -146,7 +149,7 @@ internal class BrowserMenu : IClickableMenu
         int mainX = this.sidebar.Right + Pad * 2;
         this.list = new Rectangle(mainX, body, right - mainX - Gutter - Gap, bodyHeight);
 
-        this.state.FirstRow = TouchScroll.Clamp(this.state.FirstRow, this.shown.Count, this.VisibleRows);
+        this.ClampScroll();
         this.state.FirstGroup = TouchScroll.Clamp(this.state.FirstGroup, this.GroupCount, this.VisibleGroups);
 
         if (this.page == Page.List)
@@ -174,9 +177,9 @@ internal class BrowserMenu : IClickableMenu
         if (this.state.Search.Length > 0)   // added first, so it wins over the box around it
         {
             var clear = new Rectangle(this.search.Right - TopBar, top, TopBar, TopBar);
-            this.Add(clear, null, () => { this.state.Search = ""; this.state.FirstRow = 0; this.Filter(); });
+            this.Add(clear, null, () => { this.state.Search = ""; this.ResetScroll(); this.Filter(); });
         }
-        this.Add(this.search, null, () => this.Ask("Search", this.state.Search, text => { this.state.Search = text; this.state.FirstRow = 0; }));
+        this.Add(this.search, null, () => this.Ask("Search", this.state.Search, text => { this.state.Search = text; this.ResetScroll(); }));
 
         if (this.shown.Count > this.VisibleRows)
         {
@@ -184,7 +187,7 @@ internal class BrowserMenu : IClickableMenu
             var bar = new MobileScrollbar(right - Gutter + 6, body, 1, bodyHeight, 0, 40, false);
             this.Add(Rectangle.Empty, b =>
             {
-                bar.setPercentage(100f * this.state.FirstRow / Math.Max(1, this.shown.Count - this.VisibleRows));
+                bar.setPercentage(100f * this.state.Scroll / Math.Max(1, this.MaxScroll));
                 bar.draw(b);
             }, () => { });
         }
@@ -303,12 +306,34 @@ internal class BrowserMenu : IClickableMenu
 
     private void Add(Rectangle area, Action<SpriteBatch>? draw, Action tap) => this.buttons.Add((area, draw, tap));
 
-    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + (index - this.state.FirstRow) * this.RowHeight, this.list.Width, this.RowHeight - Gap);
+    private Rectangle RowArea(int index) => new(this.list.X, this.list.Y + index * this.RowHeight - (int)this.state.Scroll, this.list.Width, this.RowHeight - Gap);
     private static Rectangle EditArea(Rectangle row) => new(row.Right - 68, row.Y + (row.Height - 64) / 2, 60, 64);
     private static Rectangle StarArea(Rectangle row) => new(row.Right - 132, row.Y + (row.Height - 64) / 2, 60, 64);
     private Rectangle GroupArea(int index) => new(this.sidebar.X, this.sidebar.Y + (index - this.state.FirstGroup) * GroupHeight, this.sidebar.Width, GroupHeight - 4);
 
-    private void ScrollList(int rows) => this.state.FirstRow = TouchScroll.Clamp(this.state.FirstRow + rows, this.shown.Count, this.VisibleRows);
+    private float MaxScroll => Math.Max(0, this.shown.Count * this.RowHeight - Gap - this.list.Height);
+
+    private void ClampScroll() => this.state.Scroll = Math.Clamp(this.state.Scroll, 0, this.MaxScroll);
+
+    private void ResetScroll()
+    {
+        this.state.Scroll = 0;
+        this.flingSpeed = 0;
+    }
+
+    private void ScrollBy(float pixels)
+    {
+        this.state.Scroll += pixels;
+        this.ClampScroll();
+    }
+
+    /// <summary>The rows which show at least in part.</summary>
+    private (int First, int Last) RowRange()
+    {
+        int first = Math.Max(0, (int)this.state.Scroll / this.RowHeight);
+        int last = Math.Min(this.shown.Count - 1, ((int)this.state.Scroll + this.list.Height) / this.RowHeight);
+        return (first, last);
+    }
 
     /*********
     ** Input
@@ -320,6 +345,7 @@ internal class BrowserMenu : IClickableMenu
             return;
 
         this.touch.Press(x, y);
+        this.flingSpeed = 0;   // a touch stops a fling
         this.sawFingerDown = false;
         this.ticksSincePress = 0;
     }
@@ -334,11 +360,13 @@ internal class BrowserMenu : IClickableMenu
 
         // drag whichever column the finger started in
         bool onGroups = this.touch.StartX < this.list.X;
-        int rows = this.touch.Move(x, y, onGroups ? GroupHeight : this.RowHeight);
         if (onGroups)
+        {
+            int rows = this.touch.Move(x, y, GroupHeight);
             this.state.FirstGroup = TouchScroll.Clamp(this.state.FirstGroup + rows, this.GroupCount, this.VisibleGroups);
+        }
         else
-            this.ScrollList(rows);
+            this.ScrollBy(this.touch.Drag(x, y));
     }
 
     public override void releaseLeftClick(int x, int y)
@@ -349,8 +377,11 @@ internal class BrowserMenu : IClickableMenu
 
     private void EndTouch()
     {
+        float fling = this.touch.StartX < this.list.X ? 0 : this.touch.FlingSpeed;
         if (this.touch.Release())
             this.Tap(this.touch.StartX, this.touch.StartY);
+        else
+            this.flingSpeed = Math.Clamp(fling, -90, 90);
     }
 
     private void Tap(int x, int y)
@@ -379,7 +410,7 @@ internal class BrowserMenu : IClickableMenu
                 this.state.FavoritesOnly = i == 1;
                 this.state.Group = i >= 2 ? this.groups[i - 2] : null;
                 this.state.Search = "";
-                this.state.FirstRow = 0;
+                this.ResetScroll();
                 Game1.playSound("smallSelect");
                 this.Filter();
                 return;
@@ -387,7 +418,11 @@ internal class BrowserMenu : IClickableMenu
             return;
         }
 
-        for (int i = this.state.FirstRow; i < Math.Min(this.shown.Count, this.state.FirstRow + this.VisibleRows); i++)
+        if (!this.list.Contains(x, y))
+            return;
+
+        (int firstRow, int lastRow) = this.RowRange();
+        for (int i = firstRow; i <= lastRow; i++)
         {
             Rectangle row = this.RowArea(i);
             if (!row.Contains(x, y))
@@ -419,7 +454,7 @@ internal class BrowserMenu : IClickableMenu
     public override void receiveScrollWheelAction(int direction)
     {
         if (this.page == Page.List)
-            this.ScrollList(direction > 0 ? -1 : 1);
+            this.ScrollBy(direction > 0 ? -this.RowHeight : this.RowHeight);
     }
 
     public override void gameWindowSizeChanged(Rectangle oldBounds, Rectangle newBounds) => this.Layout();
@@ -428,9 +463,20 @@ internal class BrowserMenu : IClickableMenu
     {
         base.update(time);
 
+        // keep gliding after a flick, slowing down like the game's own lists
+        if (this.page == Page.List && !this.touch.Active && Math.Abs(this.flingSpeed) > 0.4f)
+        {
+            float before = this.state.Scroll;
+            this.ScrollBy(this.flingSpeed);
+            this.flingSpeed = this.state.Scroll == before ? 0 : this.flingSpeed * 0.95f;
+        }
+        else if (!this.touch.Active)
+            this.flingSpeed = 0;
+
         // backup in case the game doesn't report the finger lifting
         if (this.touch.Active)
         {
+            this.touch.Tick();
             this.ticksSincePress++;
             if (this.fingerDown())
                 this.sawFingerDown = true;
@@ -592,7 +638,29 @@ internal class BrowserMenu : IClickableMenu
             return;
         }
 
-        for (int i = this.state.FirstRow; i < Math.Min(this.shown.Count, this.state.FirstRow + this.VisibleRows); i++)
+        // rows slide under the edges of the list, so clip to it like the game's own lists do
+        Rectangle oldClip = b.GraphicsDevice.ScissorRectangle;
+        b.End();
+        b.GraphicsDevice.ScissorRectangle = Rectangle.Intersect(this.list, new Rectangle(0, 0, this.width, this.height));
+        b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, ClipState);
+        try
+        {
+            (int firstRow, int lastRow) = this.RowRange();
+            for (int i = firstRow; i <= lastRow; i++)
+                this.DrawRow(b, i);
+        }
+        finally
+        {
+            b.End();
+            b.GraphicsDevice.ScissorRectangle = oldClip;
+            b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null);
+        }
+    }
+
+    private static readonly RasterizerState ClipState = new() { ScissorTestEnable = true };
+
+    private void DrawRow(SpriteBatch b, int i)
+    {
         {
             ChestEntry chest = this.shown[i];
             Rectangle row = this.RowArea(i);
