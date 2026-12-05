@@ -1,4 +1,4 @@
-# Chest Pocket 1.18.0
+# Chest Pocket 1.19.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -22,6 +22,9 @@ The screens use the game's own pieces: its button box for buttons, rows, the sea
 
 ## List scrolling
 The chest list scrolls smoothly with your finger and keeps gliding after a flick. The list stays in one steady order and keeps its scroll position when you reopen it. If you want the chest you used last to jump to the top (and show in gold), turn on **Last chest on top** in Generic Mod Config Menu or `config.json` (`LastChestFirst`). Not tested on a phone yet.
+
+## How painted chests look
+In Generic Mod Config Menu, **Painted chests look**: **Tinted row** (the whole row takes the paint colour, as before), **Coloured edge** (a normal row with a thin edge in the paint colour) or **Plain** (no colour).
 
 ## Lock bag slots
 A padlock button sits under the close button on the bag screen and on chest screens. Tap it (it gets a gold edge), then tap the bag slots you want to lock; a small padlock shows on each. Tap the padlock button again when done.

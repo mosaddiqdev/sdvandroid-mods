@@ -31,6 +31,7 @@ internal class BrowserMenu : IClickableMenu
     private readonly BrowserState state;
     private readonly Action<ChestEntry> open;
     private readonly Func<bool> fingerDown;
+    private readonly string paintLook;   // how a painted chest shows: Tinted row, Coloured edge, or Plain
     private readonly bool lastFirst;   // move the chest used last to the top
     private float flingSpeed;
     private readonly object? lastUsed;   // the storage used before this list was opened
@@ -53,7 +54,7 @@ internal class BrowserMenu : IClickableMenu
     private Action<string>? apply;
     private string typed = "";
 
-    public BrowserMenu(BrowserState state, Action<ChestEntry> open, Func<bool> fingerDown, object? lastUsed = null, bool lastFirst = false)
+    public BrowserMenu(BrowserState state, Action<ChestEntry> open, Func<bool> fingerDown, object? lastUsed = null, bool lastFirst = false, string paintLook = "Tinted row")
         : base(0, 0, UiView.Rect.Width, UiView.Rect.Height)
     {
         this.state = state;
@@ -61,6 +62,7 @@ internal class BrowserMenu : IClickableMenu
         this.fingerDown = fingerDown;
         this.lastUsed = lastUsed;
         this.lastFirst = lastFirst;
+        this.paintLook = paintLook;
         this.Refresh();
     }
 
@@ -561,7 +563,7 @@ internal class BrowserMenu : IClickableMenu
         {
             Ui.Card(b, this.card, Theme.Surface);
             var tile = new Rectangle(this.card.X + 24, this.card.Y + 24, 72, 72);
-            DrawTile(b, chest, tile, 1f);
+            DrawTile(b, chest, tile, 1f, true);
             int textX = tile.Right + 16, textWidth = this.card.Right - 96 - textX;
             Ui.Text(b, new Rectangle(textX, tile.Y + 2, textWidth, 38), chest.Name, Theme.Text, bold: true, scale: 1.15f);
             Ui.Text(b, new Rectangle(textX, tile.Y + 40, textWidth, 30), $"{chest.Place}  -  {Count(chest, chest.Items.Count)}", Theme.Muted, bold: true, scale: 0.85f);
@@ -620,9 +622,9 @@ internal class BrowserMenu : IClickableMenu
     }
 
     /// <summary>The storage's picture on a rounded tile; a painted chest tints the tile and its edge.</summary>
-    private static void DrawTile(SpriteBatch b, ChestEntry chest, Rectangle tile, float opacity)
+    private static void DrawTile(SpriteBatch b, ChestEntry chest, Rectangle tile, float opacity, bool showPaint)
     {
-        if (chest.Tint() is Color paint)
+        if (showPaint && chest.Tint() is Color paint)
             Ui.Card(b, tile, Theme.Mix(Theme.Raised, paint, 0.35f), Theme.Mix(paint, Theme.Text, 0.15f));
         else
             Ui.Card(b, tile, Theme.Raised);
@@ -666,16 +668,26 @@ internal class BrowserMenu : IClickableMenu
             Rectangle row = this.RowArea(i);
             float opacity = chest.Hidden ? 0.45f : 1f;
 
-            // a painted chest colours its row and the row's edge together
-            if (chest.Tint() is Color paint)
-                Ui.GameBox(b, row, Color.Lerp(Color.White, paint, 0.4f) * 0.85f);
+            // a painted chest shows its colour the way the player picked
+            Color? paint = this.paintLook == "Plain" ? null : chest.Tint();
+            if (paint is Color tinted && this.paintLook == "Coloured edge")
+            {
+                Ui.GameBox(b, row, Color.White * 0.6f);
+                var edge = new Rectangle(row.X + 8, row.Y + 8, row.Width - 16, row.Height - 16);
+                Ui.Fill(b, new Rectangle(edge.X, edge.Y, edge.Width, 4), tinted);
+                Ui.Fill(b, new Rectangle(edge.X, edge.Bottom - 4, edge.Width, 4), tinted);
+                Ui.Fill(b, new Rectangle(edge.X, edge.Y, 4, edge.Height), tinted);
+                Ui.Fill(b, new Rectangle(edge.Right - 4, edge.Y, 4, edge.Height), tinted);
+            }
+            else if (paint is Color wash)
+                Ui.GameBox(b, row, Color.Lerp(Color.White, wash, 0.4f) * 0.85f);
             else if (this.IsLast(chest) && this.state.Search.Length == 0)
                 Ui.GameBox(b, row, Ui.GoldTint);   // the one used last
             else
                 Ui.GameBox(b, row, Color.White * 0.6f);
 
             var tile = new Rectangle(row.X + 12, row.Center.Y - 36, 72, 72);
-            DrawTile(b, chest, tile, opacity);
+            DrawTile(b, chest, tile, opacity, this.paintLook != "Plain");
 
             var items = chest.Items;
             Search.Result? result = this.state.Search.Length > 0 ? this.results.GetValueOrDefault(chest) : null;
