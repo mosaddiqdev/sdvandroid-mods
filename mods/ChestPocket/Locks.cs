@@ -136,6 +136,8 @@ internal static class Locks
     /*********
     ** Drawing
     *********/
+    public static string Look = "Padlock";   // Padlock, Border, Border and padlock, Dim and padlock
+
     public static void DrawSlots(SpriteBatch b)
     {
         InventoryMenu? bag = Bag;
@@ -151,7 +153,21 @@ internal static class Locks
             int size = Math.Max(24, slot.Width / 3);
             var at = new Rectangle(slot.Right - size - 6, slot.Y + 6, size, size);
             if (locked)
-                Buttons.Padlock(b, at, 1f, closed: true);
+            {
+                if (Look == "Dim and padlock")
+                    b.Draw(Game1.staminaRect, slot, Color.Black * 0.35f);
+                if (Look is "Border" or "Border and padlock")
+                {
+                    Color edge = new(255, 214, 40);
+                    int t = 4;
+                    b.Draw(Game1.staminaRect, new Rectangle(slot.X, slot.Y, slot.Width, t), edge);
+                    b.Draw(Game1.staminaRect, new Rectangle(slot.X, slot.Bottom - t, slot.Width, t), edge);
+                    b.Draw(Game1.staminaRect, new Rectangle(slot.X, slot.Y, t, slot.Height), edge);
+                    b.Draw(Game1.staminaRect, new Rectangle(slot.Right - t, slot.Y, t, slot.Height), edge);
+                }
+                if (Look != "Border")
+                    Buttons.Padlock(b, at, 1f, closed: true);
+            }
             else
                 Buttons.Padlock(b, at, 0.35f, closed: false);   // in lock mode: where you can tap
         }

@@ -52,6 +52,7 @@ public class ModConfig
     public int DepositButtonOpacity { get; set; } = 100;
     public int ListButtonSize { get; set; } = 100;
     public int ListButtonOpacity { get; set; } = 100;
+    public string LockedLook { get; set; } = "Padlock";   // Padlock, Border, Border and padlock or Dim and padlock
     public bool ShowLockButton { get; set; } = true;     // the padlock on bag and chest screens
     public int LockButtonX { get; set; } = -1;           // -1 = below the close button
     public int LockButtonY { get; set; } = -1;
@@ -192,6 +193,7 @@ public class ModEntry : Mod
         Rectangle padlock = this.LockButtonArea();
         if (!padlock.IsEmpty)
             Buttons.Lock(e.SpriteBatch, padlock, 1f, Locks.Mode);
+        Locks.Look = this.config.LockedLook;
         Locks.DrawSlots(e.SpriteBatch);
     }
 
@@ -560,6 +562,9 @@ public class ModEntry : Mod
             allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowLockButton, v => this.config.ShowLockButton = v, () => "Show lock button",
             () => "A padlock on the bag and chest screens. Turn it on, then tap bag slots to lock them: Organize and stacking into chests leave locked slots alone.");
+        menu.AddTextOption(this.ModManifest, () => this.config.LockedLook, v => this.config.LockedLook = v, () => "Locked slot look",
+            () => "Padlock: a small padlock in the corner. Border: a gold edge round the slot. Border and padlock: both. Dim and padlock: the slot is darkened too.",
+            allowedValues: new[] { "Padlock", "Border", "Border and padlock", "Dim and padlock" });
         menu.AddNumberOption(this.ModManifest, () => this.config.LockButtonX, v => this.config.LockButtonX = v, () => "Lock button: left-right",
             () => "-1 puts it under the close button. Otherwise a percent of the screen width (set up-down too).", min: -1, max: 98, interval: 1);
         menu.AddNumberOption(this.ModManifest, () => this.config.LockButtonY, v => this.config.LockButtonY = v, () => "Lock button: up-down",
