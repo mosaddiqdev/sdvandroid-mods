@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using StardewValley;
+using System.Text.RegularExpressions;
 using StardewValley.GameData.Crafting;
 using StardewValley.Menus;
 
@@ -17,6 +18,7 @@ internal class Entry
     public Kind Kind;
     public Item Item = null!;
     public List<TailorItemRecipe> Recipes = new();
+    public List<string> Where = new();   // for clothes the sewing machine doesn't make: the shops which sell it
 }
 
 /// <summary>What the game's tailoring recipes can make. Read live from the game, so other mods' clothing is included.</summary>
@@ -61,6 +63,65 @@ internal static class Catalog
             }
         }
         return entries.Values.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Every shirt, pair of pants and hat the sewing machine does NOT make, with the shops which sell it, if any.</summary>
+    public static List<Entry> BuildElsewhere(IEnumerable<Entry> sewing)
+    {
+        var made = sewing.Select(e => e.Id).ToHashSet();
+        var shops = ShopSources();
+        var list = new List<Entry>();
+        foreach (string kind in new[] { "(S)", "(P)", "(H)" })
+        {
+            var definition = ItemRegistry.GetTypeDefinition(kind);
+            if (definition == null)
+                continue;
+            foreach (string local in definition.GetAllIds())
+            {
+                string id = kind + local;
+                if (made.Contains(id) || ItemRegistry.GetData(id) is not { IsErrorItem: false })
+                    continue;
+                try
+                {
+                    Item item = ItemRegistry.Create(id);
+                    list.Add(new Entry { Id = id, Name = item.DisplayName, Item = item, Kind = KindOf(id), Where = shops.GetValueOrDefault(id) ?? new List<string>() });
+                }
+                catch (Exception)
+                {
+                    // a broken item from some mod: skip it
+                }
+            }
+        }
+        return list.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>Which shops sell which item, from the game's shop data.</summary>
+    private static Dictionary<string, List<string>> ShopSources()
+    {
+        var map = new Dictionary<string, List<string>>();
+        try
+        {
+            foreach (var (shopId, shop) in DataLoader.Shops(Game1.content))
+            {
+                string name = Regex.Replace(shopId.Replace('_', ' '), "(?<=[a-z])(?=[A-Z])", " ");
+                foreach (var sale in shop.Items ?? new())
+                {
+                    string? id = sale.ItemId;
+                    if (string.IsNullOrEmpty(id) || id.Contains(' '))
+                        continue;   // a search ("ALL_ITEMS ...") rather than one item
+                    string text = sale.Price > 0 ? $"{name}, {sale.Price}g" : name;
+                    if (!map.TryGetValue(id, out var places))
+                        map[id] = places = new List<string>();
+                    if (!places.Contains(text))
+                        places.Add(text);
+                }
+            }
+        }
+        catch (Exception)
+        {
+            // without the shop list every item just says where it isn't from
+        }
+        return map;
     }
 
     private static Kind KindOf(string id) =>

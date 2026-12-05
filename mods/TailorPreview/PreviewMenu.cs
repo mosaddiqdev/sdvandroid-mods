@@ -18,6 +18,7 @@ internal class PreviewState
     public string Search = "";
     public string? Selected;
     public float Scroll;
+    public bool Elsewhere;   // clothes from other places, not the sewing machine
 }
 
 /// <summary>
@@ -37,7 +38,11 @@ internal class PreviewMenu : IClickableMenu
     private readonly bool canChoose;
     private readonly Func<bool> fingerDown;
     private readonly TouchScroll touch = new();
-    private readonly List<Entry> all;
+    private readonly List<Entry> sewing;
+    private List<Entry>? elsewhere;
+    private RenderTarget2D? stage;
+    private readonly List<(bool Elsewhere, Rectangle Rect)> modes = new();
+    private List<Entry> all => this.state.Elsewhere ? (this.elsewhere ??= Catalog.BuildElsewhere(this.sewing)) : this.sewing;
 
     private Rectangle panel, close, searchBox, list, preview, recipe, back, action;
     private readonly List<(Kind Kind, Rectangle Rect)> tabs = new();
@@ -58,7 +63,7 @@ internal class PreviewMenu : IClickableMenu
         this.choose = choose;
         this.canChoose = canChoose;
         this.fingerDown = fingerDown;
-        this.all = Catalog.Build();
+        this.sewing = Catalog.Build();
         if (!this.all.Any(e => e.Kind == this.state.Kind) && this.all.Count > 0)
             this.state.Kind = this.all[0].Kind;
         this.Layout();
@@ -76,6 +81,16 @@ internal class PreviewMenu : IClickableMenu
         this.panel = new Rectangle(Margin, Margin, this.width - Margin * 2, this.height - Margin * 2);
         int left = this.panel.X + Pad, right = this.panel.Right - Pad, top = this.panel.Y + Pad;
         this.close = new Rectangle(right - 56, top, 56, 56);
+
+        this.modes.Clear();
+        int mx = this.close.X - 20;
+        foreach (var (name, other) in new[] { ("Elsewhere", true), ("Sewing", false) })
+        {
+            int w = Ui.TextWidth(name, 1.05f) + 40;
+            mx -= w;
+            this.modes.Add((other, new Rectangle(mx, top + 2, w, 52)));
+            mx -= 4;
+        }
 
         this.tabs.Clear();
         int x = left, tabY = top + 68;
@@ -127,7 +142,7 @@ internal class PreviewMenu : IClickableMenu
         if (entry == null)
             return;
 
-        foreach (var recipe in entry.Recipes.Take(2))
+        foreach (var recipe in this.state.Elsewhere ? Enumerable.Empty<TailorItemRecipe>() : entry.Recipes.Take(2))
         {
             var needs = new List<Need> { this.MakeNeed(recipe.FirstItemTags), this.MakeNeed(recipe.SecondItemTags) };
             this.plans.Add(new Plan(needs, recipe.SpendRightItem, Catalog.Pool(recipe).Count));
@@ -228,7 +243,22 @@ internal class PreviewMenu : IClickableMenu
             return;
         }
 
-        if (this.action.Contains(x, y) && this.selected != null)
+        foreach (var (other, rect) in this.modes)
+        {
+            if (rect.Contains(x, y) && other != this.state.Elsewhere)
+            {
+                Game1.playSound("smallSelect");
+                this.state.Elsewhere = other;
+                this.state.Scroll = 0;
+                this.Layout();
+                if (!this.all.Any(e => e.Kind == this.state.Kind) && this.all.Count > 0)
+                    this.state.Kind = this.all[0].Kind;
+                this.Filter(keepSelection: true);
+                return;
+            }
+        }
+
+        if (this.action.Contains(x, y) && this.selected != null && !this.state.Elsewhere)
         {
             Game1.playSound("select");
             this.choose(this.selected);
@@ -355,6 +385,13 @@ internal class PreviewMenu : IClickableMenu
         int left = this.panel.X + Pad, right = this.panel.Right - Pad, top = this.panel.Y + Pad;
         Utility.drawTextWithShadow(b, "Tailor Preview", Game1.dialogueFont, new Vector2(left, top - 2), Theme.Text);
         Ui.IconButton(b, this.close, Icon.Close, Theme.Muted);
+        foreach (var (other, rect) in this.modes)
+        {
+            bool on = other == this.state.Elsewhere;
+            Ui.Text(b, rect, other ? "Elsewhere" : "Sewing", on ? Theme.Text : Theme.Faint, bold: on, center: true, scale: 1.05f);
+            if (on)
+                Ui.Fill(b, new Rectangle(rect.X + 14, rect.Bottom - 4, rect.Width - 28, 4), Theme.Accent);
+        }
 
         foreach (var (kind, rect) in this.tabs)
         {
@@ -381,10 +418,12 @@ internal class PreviewMenu : IClickableMenu
             this.DrawRecipe(b);
         }
 
-        string hint = this.canChoose ? "Choose it and the sewing machine makes exactly this." : "Just a preview.";
+        string hint = this.state.Elsewhere ? "The sewing machine can't make these."
+            : this.canChoose ? "Choose it and the sewing machine makes exactly this." : "Just a preview.";
         Ui.Text(b, new Rectangle(left, this.action.Y, this.back.X - left - 20, BarHeight), hint, Theme.Faint);
         Ui.Text(b, this.back, "Back", Theme.Muted, bold: true, center: true);
-        Ui.Button(b, this.action, this.canChoose ? "Choose this" : "Done", primary: true);
+        if (!this.state.Elsewhere)
+            Ui.Button(b, this.action, this.canChoose ? "Choose this" : "Done", primary: true);
 
         this.drawMouse(b);
     }
@@ -441,19 +480,12 @@ internal class PreviewMenu : IClickableMenu
         Ui.Text(b, new Rectangle(this.preview.X, this.preview.Y, this.preview.Width, 44), entry.Name, Theme.Text, bold: true, center: true, scale: 1.15f);
         Ui.Text(b, new Rectangle(this.preview.X, this.preview.Y + 40, this.preview.Width, 32), entry.Kind.ToString().TrimEnd('s'), Theme.Faint, center: true, scale: 0.9f);
 
-        var stage = new Rectangle(this.preview.X, this.preview.Y + 84, this.preview.Width, this.preview.Height - 84 - 44);
+        var area = new Rectangle(this.preview.X, this.preview.Y + 84, this.preview.Width, this.preview.Height - 84 - 44);
         if (this.fake != null)
         {
             try
             {
-                float scale = Math.Clamp(Math.Min(stage.Height / 132f, stage.Width / 72f), 1.5f, 4.5f);
-                var size = new Vector2(64 * scale, 128 * scale);
-                var at = new Vector2(stage.Center.X - size.X / 2, stage.Center.Y - size.Y / 2);
-                int frame = this.facing switch { 1 => 6, 0 => 12, 3 => 6, _ => 0 };
-                this.fake.FacingDirection = this.facing;
-                this.fake.FarmerSprite.setCurrentSingleFrame(frame, 32000, false, this.facing == 3);
-                this.fake.FarmerRenderer.draw(b, this.fake.FarmerSprite.CurrentAnimationFrame, this.fake.FarmerSprite.CurrentFrame,
-                    this.fake.FarmerSprite.SourceRect, at, Vector2.Zero, 0.8f, this.facing, Color.White, 0f, scale, this.fake);
+                this.DrawFarmer(b, area);
             }
             catch (Exception ex)
             {
@@ -462,14 +494,83 @@ internal class PreviewMenu : IClickableMenu
             }
         }
         else
-            Ui.Item(b, entry.Item, stage.Center.X - 64, stage.Center.Y - 64, 128);
+            Ui.Item(b, entry.Item, area.Center.X - 64, area.Center.Y - 64, 128);
 
         Ui.Text(b, new Rectangle(this.preview.X, this.preview.Bottom - 40, this.preview.Width, 36), "Tap to turn around", Theme.Faint, center: true, scale: 0.85f);
+    }
+
+    private void DrawWhere(SpriteBatch b, int x, int y)
+    {
+        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 44), "Where to get it", Theme.Text, bold: true, scale: 1.15f);
+        y += 60;
+        if (this.selected!.Where.Count > 0)
+        {
+            foreach (string place in this.selected.Where.Take(8))
+            {
+                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), "Sold at " + place, Theme.Text);
+                y += 44;
+            }
+            return;
+        }
+        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), "No shop sells this.", Theme.Text, bold: true);
+        Ui.Text(b, new Rectangle(x, y + 44, this.recipe.Width, 32), "It comes from an event, a quest, a prize,", Theme.Faint, scale: 0.9f);
+        Ui.Text(b, new Rectangle(x, y + 78, this.recipe.Width, 32), "a monster drop or a gift.", Theme.Faint, scale: 0.9f);
+    }
+
+    private const int StageWidth = 96, StageHeight = 160;
+
+    /// <summary>
+    /// The game only ever draws a farmer at its own size and lets the screen scale it. Drawing it at another size misplaces
+    /// the hair, shirt and hat. So draw it small, the way the game does, onto a little picture, then enlarge that picture.
+    /// </summary>
+    private void DrawFarmer(SpriteBatch b, Rectangle area)
+    {
+        Farmer who = this.fake!;
+        GraphicsDevice device = b.GraphicsDevice;
+        this.stage ??= new RenderTarget2D(device, StageWidth, StageHeight);
+
+        var previous = device.GetRenderTargets();
+        Viewport viewport = device.Viewport;
+        b.End();
+        try
+        {
+            device.SetRenderTarget(this.stage);
+            device.Clear(Color.Transparent);
+            b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null);
+            int frame = this.facing switch { 1 => 6, 0 => 12, 3 => 6, _ => 0 };
+            who.FacingDirection = this.facing;
+            who.FarmerSprite.setCurrentSingleFrame(frame, 32000, false, this.facing == 3);
+            who.FarmerRenderer.draw(b, who.FarmerSprite.CurrentAnimationFrame, who.FarmerSprite.CurrentFrame, who.FarmerSprite.SourceRect,
+                new Vector2((StageWidth - 64) / 2, 16), Vector2.Zero, 0.8f, this.facing, Color.White, 0f, 1f, who);
+            b.End();
+        }
+        finally
+        {
+            device.SetRenderTargets(previous);
+            device.Viewport = viewport;
+            b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null);
+        }
+
+        int zoom = Math.Max(1, Math.Min(area.Width / StageWidth, area.Height / StageHeight));
+        var target = new Rectangle(area.Center.X - StageWidth * zoom / 2, area.Center.Y - StageHeight * zoom / 2, StageWidth * zoom, StageHeight * zoom);
+        b.Draw(this.stage, target, Color.White);
+    }
+
+    protected override void cleanupBeforeExit()
+    {
+        this.stage?.Dispose();
+        this.stage = null;
+        base.cleanupBeforeExit();
     }
 
     private void DrawRecipe(SpriteBatch b)
     {
         int x = this.recipe.X, y = this.recipe.Y;
+        if (this.state.Elsewhere)
+        {
+            this.DrawWhere(b, x, y);
+            return;
+        }
         Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 44), "How to make it", Theme.Text, bold: true, scale: 1.15f);
         y += 56;
 
