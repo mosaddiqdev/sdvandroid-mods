@@ -1,0 +1,19 @@
+# Tailor Preview 1.0.0
+
+See what the sewing machine can make on your own character first, and what it takes to make it.
+
+A **Preview** button appears above the sewing machine's window. It opens a screen with three columns:
+
+- **List**: everything the sewing machine's recipes can make, in tabs (Shirts, Pants, Hats, Other), with search. It is read from the game's own recipe data, so clothing added by other mods shows too.
+- **Preview**: your character wearing the picked item over what you wear now. Tap the character to turn around.
+- **How to make it**: the cloth and the second item the recipe needs, with the items you have (bag and chests) lit up and a few examples when you have none, how many you have, and whether the second item is used up.
+
+## Choosing the result
+Many recipes make one of several things at random. Tap **Choose this** and, while that sewing machine screen is open, the machine makes exactly that item whenever its recipe could have made it. Turn this off with **Choose the result** in Generic Mod Config Menu to keep the game's random choice. The preview and recipe lists stay either way.
+
+## Notes
+- The preview shows the plain version of an item; dye colour from the second item is not shown in it.
+- Your pick is forgotten when you close the sewing machine.
+- Settings: **Preview button**, **Choose the result**, and two sliders to move the button.
+
+Not tested on a phone yet.

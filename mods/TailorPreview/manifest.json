@@ -1,0 +1,12 @@
+{
+  "Name": "Tailor Preview",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "See every sewing machine result on your own character first, and what it takes to make it. Optionally get exactly the one you picked.",
+  "UniqueID": "You.TailorPreview",
+  "EntryDll": "TailorPreview.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
