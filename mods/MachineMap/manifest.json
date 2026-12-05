@@ -1,7 +1,7 @@
 {
   "Name": "Machine Map",
   "Author": "You",
-  "Version": "1.0.1",
+  "Version": "1.1.0",
   "Description": "See every machine you own: how many, where, and what each one is doing. Shade them on the map by status.",
   "UniqueID": "You.MachineMap",
   "EntryDll": "MachineMap.dll",

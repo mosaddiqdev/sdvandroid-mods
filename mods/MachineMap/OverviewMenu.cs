@@ -36,7 +36,8 @@ internal class OverviewMenu : IClickableMenu
     private readonly HashSet<string> open = new();
 
     private Rectangle panel, column, body, close, action;
-    private readonly Rectangle[] tabs = new Rectangle[3];
+    private Scope[] scopes = { Scope.Here, Scope.Farm, Scope.Everywhere };
+    private Rectangle[] tabs = new Rectangle[3];
     private List<Machine> machines = new();
     private List<Kind> kinds = new();
     private List<Line> lines = new();
@@ -60,7 +61,7 @@ internal class OverviewMenu : IClickableMenu
     /*********
     ** Data
     *********/
-    private static readonly string[] TabNames = { "Here", "Farm", "Everywhere" };
+    private static string TabName(Scope scope) => scope.ToString();
 
     private void Refresh()
     {
@@ -126,10 +127,18 @@ internal class OverviewMenu : IClickableMenu
         int columnWidth = Math.Min(this.panel.Width - Pad * 2, Math.Max(760, this.panel.Width * 68 / 100));
         this.column = new Rectangle(this.panel.Center.X - columnWidth / 2, top, columnWidth, this.panel.Height - Pad * 2);
 
+        // the island tab only shows once you can go there
+        this.scopes = Census.IslandOpen
+            ? new[] { Scope.Here, Scope.Farm, Scope.Island, Scope.Everywhere }
+            : new[] { Scope.Here, Scope.Farm, Scope.Everywhere };
+        if (!this.scopes.Contains(this.state.Scope))
+            this.state.Scope = Scope.Here;
+        this.tabs = new Rectangle[this.scopes.Length];
+
         int x = this.column.X, tabY = top + 68;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < this.scopes.Length; i++)
         {
-            int w = Ui.TextWidth(TabNames[i], 1.1f) + 48;
+            int w = Ui.TextWidth(TabName(this.scopes[i]), 1.1f) + 48;
             this.tabs[i] = new Rectangle(x, tabY, w, 52);
             x += w + 8;
         }
@@ -187,12 +196,12 @@ internal class OverviewMenu : IClickableMenu
             return;
         }
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < this.scopes.Length; i++)
         {
-            if (this.tabs[i].Contains(x, y) && (Scope)i != this.state.Scope)
+            if (this.tabs[i].Contains(x, y) && this.scopes[i] != this.state.Scope)
             {
                 Game1.playSound("smallSelect");
-                this.state.Scope = (Scope)i;
+                this.state.Scope = this.scopes[i];
                 this.state.Scroll = 0;
                 this.Refresh();
                 return;
@@ -296,7 +305,7 @@ internal class OverviewMenu : IClickableMenu
 
         if (this.lines.Count == 0)
         {
-            string where = this.state.Scope == Scope.Here ? "here" : this.state.Scope == Scope.Farm ? "on the farm" : "anywhere";
+            string where = this.state.Scope switch { Scope.Here => "here", Scope.Farm => "on the farm", Scope.Island => "on the island farm", _ => "anywhere" };
             Ui.Text(b, new Rectangle(this.body.X, this.body.Center.Y - 40, this.body.Width, 44), $"No machines {where}.", Theme.Muted, bold: true, center: true, scale: 1.15f);
             Ui.Text(b, new Rectangle(this.body.X, this.body.Center.Y + 12, this.body.Width, 36), "Place a furnace, keg or bee house and it shows up.", Theme.Faint, center: true);
         }
@@ -312,11 +321,11 @@ internal class OverviewMenu : IClickableMenu
 
     private void DrawTabs(SpriteBatch b)
     {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < this.scopes.Length; i++)
         {
-            bool on = (Scope)i == this.state.Scope;
+            bool on = this.scopes[i] == this.state.Scope;
             Rectangle tab = this.tabs[i];
-            Ui.Text(b, tab, TabNames[i], on ? Theme.Text : Theme.Faint, bold: on, center: true, scale: 1.1f);
+            Ui.Text(b, tab, TabName(this.scopes[i]), on ? Theme.Text : Theme.Faint, bold: on, center: true, scale: 1.1f);
             if (on)
                 Ui.Fill(b, new Rectangle(tab.X + 16, tab.Bottom - 4, tab.Width - 32, 4), Theme.Accent);
         }
@@ -333,6 +342,7 @@ internal class OverviewMenu : IClickableMenu
         {
             Scope.Here => "in " + (Game1.currentLocation?.DisplayName ?? "this area"),
             Scope.Farm => "on the farm",
+            Scope.Island => "on the island farm",
             _ => "everywhere"
         };
         string unit = this.machines.Count == 1 ? "machine" : "machines";

@@ -11,7 +11,7 @@ using SObject = StardewValley.Object;
 
 namespace MachineMap;
 
-internal enum Scope { Here, Farm, Everywhere }
+internal enum Scope { Here, Farm, Island, Everywhere }
 
 internal enum Status { Ready, Working, Empty }
 
@@ -44,7 +44,7 @@ internal static class Census
         var labels = Labels();
         Utility.ForEachLocation(location =>
         {
-            if (scope == Scope.Everywhere || OnFarm(location))
+            if (scope == Scope.Everywhere || (scope == Scope.Farm && OnFarm(location)) || (scope == Scope.Island && OnIsland(location)))
                 Add(found, location, labels);
             return true;
         }, includeInteriors: true, includeGenerated: false);
@@ -67,13 +67,23 @@ internal static class Census
         .ThenBy(k => k.Name)
         .ToList();
 
-    /// <summary>Your farm: the main farm and what is on it, and the farm on Ginger Island with its farmhouse.</summary>
-    private static bool OnFarm(GameLocation location) =>
-        IsFarmPlace(location) || (location.GetParentLocation() is GameLocation parent && IsFarmPlace(parent));
+    /// <summary>Whether you can visit the island yet, so players who can't never see a tab for it.</summary>
+    public static bool IslandOpen => Game1.MasterPlayer.hasOrWillReceiveMail("willyBoatFixed");
 
-    private static bool IsFarmPlace(GameLocation location) =>
-        location.IsFarm || location.IsGreenhouse || location is FarmHouse || location is Cellar
-        || location.Name is "IslandWest" or "IslandFarmHouse" or "IslandFarmCave";
+    private static bool IsIslandPlace(GameLocation location) =>
+        location.Name is "IslandWest" or "IslandFarmHouse" or "IslandFarmCave";
+
+    private static bool OnIsland(GameLocation location) =>
+        IsIslandPlace(location) || (location.GetParentLocation() is GameLocation parent && IsIslandPlace(parent));
+
+    /// <summary>The main farm, and what is on it: its buildings, the farmhouse, the cellar and the greenhouse. Not the island.</summary>
+    private static bool OnFarm(GameLocation location)
+    {
+        if (OnIsland(location))
+            return false;
+        bool Main(GameLocation l) => l.IsFarm || l.IsGreenhouse || l is FarmHouse || l is Cellar;
+        return Main(location) || (location.GetParentLocation() is GameLocation parent && Main(parent));
+    }
 
     private static void Add(List<Machine> into, GameLocation location, Dictionary<GameLocation, string> labels)
     {
