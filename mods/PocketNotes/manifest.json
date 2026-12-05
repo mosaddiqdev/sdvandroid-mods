@@ -1,0 +1,12 @@
+{
+  "Name": "Pocket Notes",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "A quiet page in your pocket to write or paste anything and read it again. One button, easy to read.",
+  "UniqueID": "You.PocketNotes",
+  "EntryDll": "PocketNotes.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
