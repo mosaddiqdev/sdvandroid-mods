@@ -69,7 +69,7 @@ internal static class Catalog
     public static List<Entry> BuildElsewhere(IEnumerable<Entry> sewing)
     {
         var made = sewing.Select(e => e.Id).ToHashSet();
-        var shops = ShopSources();
+        var shops = Sources();
         var list = new List<Entry>();
         foreach (string kind in new[] { "(S)", "(P)", "(H)" })
         {
@@ -95,10 +95,31 @@ internal static class Catalog
         return list.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    /// <summary>Which shops sell which item, from the game's shop data.</summary>
-    private static Dictionary<string, List<string>> ShopSources()
+    /// <summary>
+    /// Where clothes come from, as far as the game's data says: shops, events, mail and monster drops. Some things are
+    /// given out by the game's code itself (treasure chests, achievements, prizes), which no list shows.
+    /// </summary>
+    private static Dictionary<string, List<string>> Sources()
     {
         var map = new Dictionary<string, List<string>>();
+
+        void Add(string id, string text)
+        {
+            if (!map.TryGetValue(id, out var places))
+                map[id] = places = new List<string>();
+            if (!places.Contains(text))
+                places.Add(text);
+        }
+
+        // any "(S)123", "(P)5" or "(H)Name" written inside a script or letter
+        void Scan(string? text, string label)
+        {
+            if (string.IsNullOrEmpty(text))
+                return;
+            foreach (Match m in Regex.Matches(text, @"\((S|P|H)\)[A-Za-z0-9_\.\-]+"))
+                Add(m.Value, label);
+        }
+
         try
         {
             foreach (var (shopId, shop) in DataLoader.Shops(Game1.content))
@@ -109,18 +130,45 @@ internal static class Catalog
                     string? id = sale.ItemId;
                     if (string.IsNullOrEmpty(id) || id.Contains(' '))
                         continue;   // a search ("ALL_ITEMS ...") rather than one item
-                    string text = sale.Price > 0 ? $"{name}, {sale.Price}g" : name;
-                    if (!map.TryGetValue(id, out var places))
-                        map[id] = places = new List<string>();
-                    if (!places.Contains(text))
-                        places.Add(text);
+                    Add(id, "Sold at " + (sale.Price > 0 ? $"{name}, {sale.Price}g" : name));
                 }
             }
         }
         catch (Exception)
         {
-            // without the shop list every item just says where it isn't from
+            // without the shop list the other sources still work
         }
+
+        try
+        {
+            foreach (var (key, letter) in DataLoader.Mail(Game1.content))
+                Scan(letter, "Sent to you in the mail");
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            Utility.ForEachLocation(location =>
+            {
+                try
+                {
+                    var events = Game1.content.Load<Dictionary<string, string>>("Data/Events/" + location.Name);
+                    foreach (string script in events.Values)
+                        Scan(script, "Event in " + (location.DisplayName ?? location.Name));
+                }
+                catch (Exception)
+                {
+                    // most places have no events
+                }
+                return true;
+            }, includeInteriors: false, includeGenerated: false);
+        }
+        catch (Exception)
+        {
+        }
+
         return map;
     }
 

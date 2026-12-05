@@ -19,6 +19,7 @@ internal class PreviewState
     public string? Selected;
     public float Scroll;
     public bool Elsewhere;   // clothes from other places, not the sewing machine
+    public Entry? Hat, Shirt, Pants;   // what you picked so far, worn together in the preview
 }
 
 /// <summary>
@@ -131,10 +132,10 @@ internal class PreviewMenu : IClickableMenu
         this.ClampScroll();
 
         Entry? want = keepSelection ? this.shown.FirstOrDefault(e => e.Id == this.state.Selected) : null;
-        this.Select(want ?? this.shown.FirstOrDefault());
+        this.Select(want ?? this.shown.FirstOrDefault(), pick: false);
     }
 
-    private void Select(Entry? entry)
+    private void Select(Entry? entry, bool pick)
     {
         this.selected = entry;
         this.state.Selected = entry?.Id;
@@ -147,7 +148,19 @@ internal class PreviewMenu : IClickableMenu
             var needs = new List<Need> { this.MakeNeed(recipe.FirstItemTags), this.MakeNeed(recipe.SecondItemTags) };
             this.plans.Add(new Plan(needs, recipe.SpendRightItem, Catalog.Pool(recipe).Count));
         }
+        if (pick)
+            this.SetPick(entry, entry);
         this.Wear(entry);
+    }
+
+    private void SetPick(Entry entry, Entry? value)
+    {
+        switch (entry.Kind)
+        {
+            case Kind.Hats: this.state.Hat = value; break;
+            case Kind.Shirts: this.state.Shirt = value; break;
+            case Kind.Pants: this.state.Pants = value; break;
+        }
     }
 
     private Need MakeNeed(IList<string>? tags)
@@ -177,18 +190,12 @@ internal class PreviewMenu : IClickableMenu
             this.fake.shirtItem.Value = me.shirtItem.Value;
             this.fake.pantsItem.Value = me.pantsItem.Value;
             this.fake.hat.Value = me.hat.Value;
-            switch (entry.Item)
-            {
-                case Clothing { clothesType.Value: Clothing.ClothesType.SHIRT } shirt:
-                    this.fake.shirtItem.Value = shirt;
-                    break;
-                case Clothing { clothesType.Value: Clothing.ClothesType.PANTS } pants:
-                    this.fake.pantsItem.Value = pants;
-                    break;
-                case Hat hat:
-                    this.fake.hat.Value = hat;
-                    break;
-            }
+            if (this.state.Shirt?.Item is Clothing shirt)
+                this.fake.shirtItem.Value = shirt;
+            if (this.state.Pants?.Item is Clothing pants)
+                this.fake.pantsItem.Value = pants;
+            if (this.state.Hat?.Item is Hat hat)
+                this.fake.hat.Value = hat;
             this.fake.FarmerRenderer.MarkSpriteDirty();
         }
         catch (Exception ex)
@@ -291,6 +298,16 @@ internal class PreviewMenu : IClickableMenu
             return;
         }
 
+        foreach (var (rect, label, pick) in this.OutfitSlots())
+        {
+            if (pick == null || !rect.Contains(x, y))
+                continue;
+            Game1.playSound("trashcan");
+            this.SetPick(pick, null);
+            this.Wear(this.selected ?? pick);
+            return;
+        }
+
         if (this.preview.Contains(x, y))
         {
             this.facing = this.facing switch { 2 => 1, 1 => 0, 0 => 3, _ => 2 };   // down, right, up, left
@@ -304,7 +321,7 @@ internal class PreviewMenu : IClickableMenu
             if (index >= 0 && index < this.shown.Count && this.shown[index] != this.selected)
             {
                 Game1.playSound("smallSelect");
-                this.Select(this.shown[index]);
+                this.Select(this.shown[index], pick: true);
             }
         }
     }
@@ -480,7 +497,7 @@ internal class PreviewMenu : IClickableMenu
         Ui.Text(b, new Rectangle(this.preview.X, this.preview.Y, this.preview.Width, 44), entry.Name, Theme.Text, bold: true, center: true, scale: 1.15f);
         Ui.Text(b, new Rectangle(this.preview.X, this.preview.Y + 40, this.preview.Width, 32), entry.Kind.ToString().TrimEnd('s'), Theme.Faint, center: true, scale: 0.9f);
 
-        var area = new Rectangle(this.preview.X, this.preview.Y + 84, this.preview.Width, this.preview.Height - 84 - 44);
+        var area = new Rectangle(this.preview.X, this.preview.Y + 84, this.preview.Width, this.preview.Height - 84 - 92);
         if (this.fake != null)
         {
             try
@@ -496,7 +513,25 @@ internal class PreviewMenu : IClickableMenu
         else
             Ui.Item(b, entry.Item, area.Center.X - 64, area.Center.Y - 64, 128);
 
-        Ui.Text(b, new Rectangle(this.preview.X, this.preview.Bottom - 40, this.preview.Width, 36), "Tap to turn around", Theme.Faint, center: true, scale: 0.85f);
+        var slots = this.OutfitSlots();
+        for (int i = 0; i < slots.Length; i++)
+        {
+            var (rect, label, pick) = slots[i];
+            Ui.Text(b, new Rectangle(rect.X, rect.Y, rect.Width, 22), label, Theme.Faint, center: true, scale: 0.75f);
+            Ui.Text(b, new Rectangle(rect.X, rect.Y + 22, rect.Width, 28), pick?.Name ?? "-", pick != null ? Theme.Text : Theme.Faint, center: true, scale: 0.8f);
+        }
+        Ui.Text(b, new Rectangle(this.preview.X, this.preview.Bottom - 40, this.preview.Width, 36), "Tap to turn around. Tap a slot to take it off", Theme.Faint, center: true, scale: 0.85f);
+    }
+
+    private (Rectangle, string, Entry?)[] OutfitSlots()
+    {
+        int w = this.preview.Width / 3, y = this.preview.Bottom - 92;
+        return new[]
+        {
+            (new Rectangle(this.preview.X, y, w, 50), "Hat", this.state.Hat),
+            (new Rectangle(this.preview.X + w, y, w, 50), "Shirt", this.state.Shirt),
+            (new Rectangle(this.preview.X + 2 * w, y, w, 50), "Pants", this.state.Pants),
+        };
     }
 
     private void DrawWhere(SpriteBatch b, int x, int y)
@@ -507,14 +542,14 @@ internal class PreviewMenu : IClickableMenu
         {
             foreach (string place in this.selected.Where.Take(8))
             {
-                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), "Sold at " + place, Theme.Text);
+                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), place, Theme.Text);
                 y += 44;
             }
             return;
         }
-        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), "No shop sells this.", Theme.Text, bold: true);
-        Ui.Text(b, new Rectangle(x, y + 44, this.recipe.Width, 32), "It comes from an event, a quest, a prize,", Theme.Faint, scale: 0.9f);
-        Ui.Text(b, new Rectangle(x, y + 78, this.recipe.Width, 32), "a monster drop or a gift.", Theme.Faint, scale: 0.9f);
+        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), "No shop or event lists this.", Theme.Text, bold: true);
+        Ui.Text(b, new Rectangle(x, y + 44, this.recipe.Width, 32), "The game gives it out in its own code:", Theme.Faint, scale: 0.9f);
+        Ui.Text(b, new Rectangle(x, y + 78, this.recipe.Width, 32), "a chest, prize, achievement or fishing.", Theme.Faint, scale: 0.9f);
     }
 
     private const int StageWidth = 96, StageHeight = 160;
