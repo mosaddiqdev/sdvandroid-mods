@@ -41,7 +41,7 @@ internal static class Deposit
         for (int slot = 0; slot < who.Items.Count; slot++)
         {
             Item? item = who.Items[slot];
-            if (item == null || !CanGo(item))
+            if (item == null || !CanGo(item) || Locks.IsLocked(slot))
                 continue;
 
             if ((config.DepositKeepHeld && slot == who.CurrentToolIndex) || (config.DepositKeepToolbar && slot < ToolbarRow))

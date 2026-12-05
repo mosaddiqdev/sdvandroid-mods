@@ -1,4 +1,4 @@
-# Chest Pocket 1.17.0
+# Chest Pocket 1.18.0
 
 Open your storage from anywhere, with screens made for touch.
 Build: see the repository README. Remove or disable Chests Anywhere so the two don't both appear.
@@ -22,6 +22,11 @@ The screens use the game's own pieces: its button box for buttons, rows, the sea
 
 ## List scrolling
 The chest list scrolls smoothly with your finger and keeps gliding after a flick. The list stays in one steady order and keeps its scroll position when you reopen it. If you want the chest you used last to jump to the top (and show in gold), turn on **Last chest on top** in Generic Mod Config Menu or `config.json` (`LastChestFirst`). Not tested on a phone yet.
+
+## Lock bag slots
+A padlock button sits under the close button on the bag screen and on chest screens. Tap it (it gets a gold edge), then tap the bag slots you want to lock; a small padlock shows on each. Tap the padlock button again when done.
+
+What is in a locked slot stays put: **Organize** sorts everything around it, the game's **add to existing stacks** button skips it, and **Quick Stash** never takes from it. Locks are saved per save file. Turn the button off in Generic Mod Config Menu (**Show lock button**), or move it with the two **Lock button** sliders. Not tested on a phone yet.
 
 ## Screen buttons
 - **Quick Stash** (a Junimo holding a chest, shown by default): tap it to stash.

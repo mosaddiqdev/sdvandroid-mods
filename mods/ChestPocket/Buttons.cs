@@ -35,6 +35,42 @@ internal static class Buttons
         Sprite(b, texture, source, r.Center.X, r.Center.Y - Pixel - (int)(source.Height * scale) / 2, scale, Color.White * opacity);
     }
 
+    /// <summary>The lock button. Gold edge while lock mode is on.</summary>
+    public static void Lock(SpriteBatch b, Rectangle r, float opacity, bool on)
+    {
+        Tile(b, r, opacity);
+        int size = r.Width / 2;
+        Padlock(b, new Rectangle(r.Center.X - size / 2, r.Center.Y - Pixel - size / 2, size, size), opacity, closed: true);
+        if (on)
+        {
+            Color gold = new Color(255, 214, 40) * opacity;
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y, r.Width, Pixel), gold);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Bottom - Pixel, r.Width, Pixel), gold);
+            b.Draw(Game1.staminaRect, new Rectangle(r.X, r.Y, Pixel, r.Height), gold);
+            b.Draw(Game1.staminaRect, new Rectangle(r.Right - Pixel, r.Y, Pixel, r.Height), gold);
+        }
+    }
+
+    /// <summary>A small padlock in whole art pixels: a gold body and a dark loop.</summary>
+    public static void Padlock(SpriteBatch b, Rectangle r, float opacity, bool closed)
+    {
+        int u = Math.Max(2, r.Width / 8);
+        int w = u * 6, h = u * 7;
+        int x = r.Center.X - w / 2, y = r.Center.Y - h / 2;
+        Color dark = new Color(86, 22, 12) * opacity, gold = new Color(255, 214, 40) * opacity, shade = new Color(214, 143, 20) * opacity;
+        void Box(int bx, int by, int bw, int bh, Color c) => b.Draw(Game1.staminaRect, new Rectangle(bx, by, bw, bh), c);
+        // the loop
+        int top = closed ? y : y - u;
+        Box(x + u, top, u * 4, u, dark);
+        Box(x + u, top, u, u * 3, dark);
+        Box(x + u * 4, top, u, closed ? u * 3 : u * 2, dark);
+        // the body
+        Box(x, y + u * 3, w, u * 4, dark);
+        Box(x + u, y + u * 3 + u / 2 + 1, w - u * 2, u * 3 - u / 2, gold);
+        Box(x + u, y + u * 5, w - u * 2, u, shade);
+        Box(x + u * 5 / 2, y + u * 4, u, u * 2, dark);
+    }
+
     /// <summary>The quick stash button: a Junimo holding a chest over its head.</summary>
     public static void Stash(SpriteBatch b, Rectangle r, float opacity)
     {

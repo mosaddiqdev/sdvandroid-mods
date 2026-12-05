@@ -51,6 +51,9 @@ public class ModConfig
     public int DepositButtonOpacity { get; set; } = 100;
     public int ListButtonSize { get; set; } = 100;
     public int ListButtonOpacity { get; set; } = 100;
+    public bool ShowLockButton { get; set; } = true;     // the padlock on bag and chest screens
+    public int LockButtonX { get; set; } = -1;           // -1 = below the close button
+    public int LockButtonY { get; set; } = -1;
 }
 
 public class ModEntry : Mod
@@ -83,10 +86,13 @@ public class ModEntry : Mod
         CraftSpeed.Apply(this.ModManifest.UniqueID, this.Monitor);
         SavedLayout.Restore(this.config, helper, this.Monitor);   // buttons stay where they were, even after the mod is replaced
         ToolbarInEditor.Apply(this.ModManifest.UniqueID, this.Monitor);
+        Locks.Apply(this.ModManifest.UniqueID, this.Monitor);
+        helper.Events.GameLoop.SaveLoaded += (_, _) => Locks.Load(helper);
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
         helper.Events.GameLoop.ReturnedToTitle += (_, _) =>
         {
+            Locks.Clear();
             this.state = new BrowserState();
             this.lastUsed = null;
             this.afterClose = null;
@@ -94,6 +100,7 @@ public class ModEntry : Mod
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
         helper.Events.Display.RenderedActiveMenu += this.OnRenderedActiveMenu;
         helper.Events.Display.RenderedHud += this.OnRenderedHud;
+        helper.Events.Display.MenuChanged += (_, _) => Locks.Mode = false;
         helper.Events.Display.MenuChanged += (_, e) => CraftFromChests.OnMenuChanged(e.NewMenu, this.config, this.Monitor);
     }
 
@@ -131,6 +138,21 @@ public class ModEntry : Mod
         return new Rectangle(Math.Clamp(x, 0, view.Width - size), Math.Clamp(y, 0, view.Height - size), size, size);
     }
 
+    /// <summary>The padlock sits under the close button (and under the list button on chest screens).</summary>
+    private Rectangle LockButtonArea()
+    {
+        Rectangle view = UiView.Rect;
+        Rectangle? close = CloseButton;
+        if (!this.config.ShowLockButton || Locks.Bag == null || (close == null && this.config.LockButtonX < 0))
+            return Rectangle.Empty;
+        int size = Math.Clamp(close?.Height ?? 80, 64, 96);
+        int x = close != null ? close.Value.X + (close.Value.Width - size) / 2 : view.Width - size - 8;
+        int y = close != null ? close.Value.Bottom + 8 + (OpenStorage != null ? size + 8 : 0) : 96;
+        if (this.config.LockButtonX >= 0 && this.config.LockButtonY >= 0)
+            (x, y) = (view.Width * this.config.LockButtonX / 100, view.Height * this.config.LockButtonY / 100);
+        return new Rectangle(Math.Clamp(x, 0, view.Width - size), Math.Clamp(y, 0, view.Height - size), size, size);
+    }
+
     private static Rectangle ScreenArea(int percentX, int percentY, int sizePercent)
     {
         Rectangle view = UiView.Rect;
@@ -165,6 +187,11 @@ public class ModEntry : Mod
     {
         if (OpenStorage != null)
             this.DrawListButton(e.SpriteBatch, this.ListButtonArea());
+
+        Rectangle padlock = this.LockButtonArea();
+        if (!padlock.IsEmpty)
+            Buttons.Lock(e.SpriteBatch, padlock, 1f, Locks.Mode);
+        Locks.DrawSlots(e.SpriteBatch);
     }
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
@@ -264,6 +291,40 @@ public class ModEntry : Mod
         Deposit.Run(this.config, this.Monitor);
     }
 
+    /// <summary>The padlock button, and then the slots it locks.</summary>
+    private bool OnLockTap(ButtonPressedEventArgs e, Point p)
+    {
+        InventoryMenu? bag = Locks.Bag;
+        if (bag == null)
+        {
+            Locks.Mode = false;
+            return false;
+        }
+
+        if (this.LockButtonArea() is { IsEmpty: false } button && button.Contains(p))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Locks.Mode = !Locks.Mode;
+            Game1.playSound(Locks.Mode ? "smallSelect" : "bigDeSelect");
+            if (Locks.Mode)
+                Game1.addHUDMessage(new HUDMessage("Tap a slot to lock or unlock it. Tap the padlock again when done."));
+            return true;
+        }
+
+        if (!Locks.Mode)
+            return false;
+        for (int i = 0; i < bag.inventory.Count; i++)
+        {
+            if (!bag.inventory[i].bounds.Contains(p))
+                continue;
+            this.Helper.Input.Suppress(e.Button);   // don't also pick up the item
+            Locks.Toggle(this.Helper, i);
+            Game1.playSound(Locks.IsLocked(i) ? "select" : "smallSelect");
+            return true;
+        }
+        return false;
+    }
+
     private void OnTap(ButtonPressedEventArgs e)
     {
         // the buttons are drawn at UI scale, so convert the tap to match
@@ -278,6 +339,9 @@ public class ModEntry : Mod
             this.OpenLayoutEditor();
             return;
         }
+
+        if (this.OnLockTap(e, p))
+            return;
 
         if (OpenStorage != null)
         {
@@ -490,6 +554,12 @@ public class ModEntry : Mod
         menu.AddTextOption(this.ModManifest, () => this.config.CraftReach, v => this.config.CraftReach = v, () => "Craft from",
             () => "This place: chests in the room you are in. Everywhere: every chest you own.",
             allowedValues: new[] { Deposit.ReachHere, Deposit.ReachEverywhere });
+        menu.AddBoolOption(this.ModManifest, () => this.config.ShowLockButton, v => this.config.ShowLockButton = v, () => "Show lock button",
+            () => "A padlock on the bag and chest screens. Turn it on, then tap bag slots to lock them: Organize and stacking into chests leave locked slots alone.");
+        menu.AddNumberOption(this.ModManifest, () => this.config.LockButtonX, v => this.config.LockButtonX = v, () => "Lock button: left-right",
+            () => "-1 puts it under the close button. Otherwise a percent of the screen width (set up-down too).", min: -1, max: 98, interval: 1);
+        menu.AddNumberOption(this.ModManifest, () => this.config.LockButtonY, v => this.config.LockButtonY = v, () => "Lock button: up-down",
+            () => "-1 puts it under the close button. Otherwise a percent of the screen height (set left-right too).", min: -1, max: 98, interval: 1);
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowDepositButton, v => this.config.ShowDepositButton = v, () => "Show Quick Stash button",
             () => "The Junimo with a chest. Tap it to stash.");
         menu.AddBoolOption(this.ModManifest, () => this.config.ShowCraftButton, v => this.config.ShowCraftButton = v, () => "Show craft button",
