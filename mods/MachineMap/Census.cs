@@ -67,9 +67,13 @@ internal static class Census
         .ThenBy(k => k.Name)
         .ToList();
 
+    /// <summary>Your farm: the main farm and what is on it, and the farm on Ginger Island with its farmhouse.</summary>
     private static bool OnFarm(GameLocation location) =>
+        IsFarmPlace(location) || (location.GetParentLocation() is GameLocation parent && IsFarmPlace(parent));
+
+    private static bool IsFarmPlace(GameLocation location) =>
         location.IsFarm || location.IsGreenhouse || location is FarmHouse || location is Cellar
-        || location.GetParentLocation()?.IsFarm == true;
+        || location.Name is "IslandWest" or "IslandFarmHouse" or "IslandFarmCave";
 
     private static void Add(List<Machine> into, GameLocation location, Dictionary<GameLocation, string> labels)
     {

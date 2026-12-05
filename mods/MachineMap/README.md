@@ -1,11 +1,11 @@
-# Machine Map 1.0.0
+# Machine Map 1.0.1
 
 See every machine you own: how many, where, and what each one is doing.
 
 A small furnace button on the game screen opens the **Machines** screen. A machine is anything the game has machine rules for: furnaces, kegs, jars, casks, bee houses, looms, tappers and more, including machines added by other mods.
 
 ## The screen
-- **Three tabs**: **Here** (the place you are in, including inside a building), **Farm** (the farm, its buildings, the farmhouse, cellar and greenhouse) and **Everywhere**.
+- **Three tabs**: **Here** (the place you are in, including inside a building), **Farm** (the main farm, its buildings, the farmhouse, cellar and greenhouse, and the farm on Ginger Island) and **Everywhere**.
 - A big total, and what the machines are doing, in three colours: **green = ready** to collect, **amber = working**, **blue = empty** and waiting for something.
 - One row per kind of machine, with its real game picture, how many you have, and how many are ready, working or empty. On **Farm** and **Everywhere**, tap a row to open it and see which building or area each one is in.
 - On **Here**, tap a row to find that kind on the map.
