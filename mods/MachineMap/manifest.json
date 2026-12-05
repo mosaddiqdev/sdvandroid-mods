@@ -1,0 +1,12 @@
+{
+  "Name": "Machine Map",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "See every machine you own: how many, where, and what each one is doing. Shade them on the map by status.",
+  "UniqueID": "You.MachineMap",
+  "EntryDll": "MachineMap.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
