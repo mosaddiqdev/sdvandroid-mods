@@ -19,8 +19,7 @@ internal class NotesState
 /// <summary>One calm page: a title, the text, and one or two buttons.</summary>
 internal class NotesMenu : IClickableMenu
 {
-    private const int Margin = 8, Pad = 32, BarHeight = 64, Gap = 16, PaperPad = 28;
-    private static readonly Color Paper = new(255, 244, 214);
+    private const int Margin = 8, Pad = 32, BarHeight = 60, Gap = 20;
     private static readonly RasterizerState ClipState = new() { ScissorTestEnable = true };
     private static HashSet<char>? known;
 
@@ -31,7 +30,7 @@ internal class NotesMenu : IClickableMenu
     private readonly Func<bool> fingerDown;
     private readonly TouchScroll touch = new();
 
-    private Rectangle panel, paper, close, add, edit;
+    private Rectangle panel, column, body, close, add, edit;
     private List<string> lines = new();
     private string wrappedFor = "";
     private int wrappedWidth;
@@ -56,32 +55,27 @@ internal class NotesMenu : IClickableMenu
     ** Layout and wrapping
     *********/
     private bool HasText => this.notes.Text.Trim().Length > 0;
-    private int TextWidth => this.paper.Width - PaperPad * 2 - 14;
-    private int ViewHeight => this.paper.Height - PaperPad * 2;
+    private int TextWidth => this.body.Width - 16;
+    private int ViewHeight => this.body.Height;
     private float MaxScroll => Math.Max(0, this.lines.Count * this.lineHeight - this.ViewHeight);
 
     private void Layout()
     {
         this.panel = new Rectangle(Margin, Margin, this.width - Margin * 2, this.height - Margin * 2);
-        int left = this.panel.X + Pad, right = this.panel.Right - Pad;
         int top = this.panel.Y + Pad;
-        this.close = new Rectangle(right - 56, top, 56, 56);
+        this.close = new Rectangle(this.panel.Right - Pad - 56, top, 56, 56);
 
-        int headerBottom = top + 56 + 14;
+        // one centred column, narrow enough to read comfortably
+        int columnWidth = Math.Min(this.panel.Width - Pad * 2, Math.Max(700, this.panel.Width * 66 / 100));
+        this.column = new Rectangle(this.panel.Center.X - columnWidth / 2, top, columnWidth, this.panel.Height - Pad * 2);
+
+        int headerBottom = top + 64;
         int barTop = this.panel.Bottom - Pad - BarHeight;
-        this.paper = new Rectangle(left, headerBottom, right - left, barTop - Gap - headerBottom);
+        this.body = new Rectangle(this.column.X, headerBottom + Gap, this.column.Width, barTop - Gap - (headerBottom + Gap));
 
-        int buttonWidth = Math.Clamp(this.panel.Width / 5, 150, 220);
-        if (this.HasText)
-        {
-            this.edit = new Rectangle(right - buttonWidth, barTop, buttonWidth, BarHeight);
-            this.add = new Rectangle(this.edit.X - Gap - buttonWidth, barTop, buttonWidth, BarHeight);
-        }
-        else
-        {
-            this.edit = new Rectangle(right - buttonWidth, barTop, buttonWidth, BarHeight);
-            this.add = Rectangle.Empty;
-        }
+        int buttonWidth = Math.Clamp(this.column.Width / 4, 150, 220);
+        this.edit = new Rectangle(this.column.Right - buttonWidth, barTop, buttonWidth, BarHeight);
+        this.add = this.HasText ? new Rectangle(this.edit.X - Gap - buttonWidth, barTop, buttonWidth, BarHeight) : Rectangle.Empty;
         this.Wrap();
     }
 
@@ -293,29 +287,31 @@ internal class NotesMenu : IClickableMenu
         Ui.Fill(b, new Rectangle(0, 0, this.width, this.height), Color.Black * 0.5f);
         Ui.Panel(b, this.panel);
 
-        // the title is the one big thing; everything else is quiet
-        int left = this.panel.X + Pad, top = this.panel.Y + Pad;
-        Utility.drawTextWithShadow(b, "Notes", Game1.dialogueFont, new Vector2(left, top - 4), Theme.Text);
-        string meta = this.HasText ? WordCount(this.notes.Text) : "";
-        if (meta.Length > 0)
+        // the title is the one big thing; everything else is quiet, and nothing sits in a box of its own
+        int x = this.column.X, top = this.panel.Y + Pad;
+        Utility.drawTextWithShadow(b, "Notes", Game1.dialogueFont, new Vector2(x, top - 2), Theme.Text);
+        if (this.HasText)
         {
             float titleWidth = Game1.dialogueFont.MeasureString("Notes").X;
-            Ui.Text(b, new Rectangle(left + (int)titleWidth + 20, top, 400, 52), meta, Theme.Faint, scale: 0.9f);
+            Ui.Text(b, new Rectangle(x + (int)titleWidth + 20, top + 6, 400, 48), WordCount(this.notes.Text), Theme.Faint, scale: 0.9f);
         }
         Ui.IconButton(b, this.close, Icon.Close, Theme.Muted);
 
-        // the page
-        Ui.Card(b, this.paper, Paper, Theme.Border);
+        // hairlines mark the top and bottom of the text
+        Ui.Fill(b, new Rectangle(x, top + 64, this.column.Width, 2), Theme.Border);
+        Ui.Fill(b, new Rectangle(x, this.edit.Y - Gap, this.column.Width, 2), Theme.Border);
+
         if (!this.HasText)
         {
-            Ui.Text(b, this.paper, "Nothing here yet.", Theme.Muted, bold: true, center: true, scale: 1.15f);
-            Ui.Text(b, new Rectangle(this.paper.X, this.paper.Center.Y + 34, this.paper.Width, 40), "Tap Write to type or paste.", Theme.Faint, center: true);
+            Ui.Text(b, new Rectangle(this.body.X, this.body.Center.Y - 40, this.body.Width, 44), "Nothing here yet.", Theme.Muted, bold: true, center: true, scale: 1.15f);
+            Ui.Text(b, new Rectangle(this.body.X, this.body.Center.Y + 12, this.body.Width, 36), "Tap Write to type or paste.", Theme.Faint, center: true);
         }
         else
             this.DrawText(b);
 
+        // the main action is filled; the other is only a word
         if (!this.add.IsEmpty)
-            Ui.Button(b, this.add, "Add");
+            Ui.Text(b, this.add, "Add", Theme.Muted, bold: true, center: true);
         Ui.Button(b, this.edit, this.HasText ? "Edit" : "Write", primary: true);
 
         this.drawMouse(b);
@@ -323,7 +319,7 @@ internal class NotesMenu : IClickableMenu
 
     private void DrawText(SpriteBatch b)
     {
-        var view = new Rectangle(this.paper.X + PaperPad, this.paper.Y + PaperPad, this.TextWidth + 14, this.ViewHeight);
+        Rectangle view = this.body;
         Rectangle old = b.GraphicsDevice.ScissorRectangle;
         b.End();
         b.GraphicsDevice.ScissorRectangle = Rectangle.Intersect(view, new Rectangle(0, 0, this.width, this.height));
@@ -353,7 +349,7 @@ internal class NotesMenu : IClickableMenu
             int track = view.Height;
             int mark = Math.Max(40, (int)(track * track / (track + this.MaxScroll)));
             int y = view.Y + (int)((track - mark) * this.state.Scroll / this.MaxScroll);
-            Ui.Round(b, new Rectangle(this.paper.Right - 16, y, 8, mark), Theme.Border);
+            Ui.Fill(b, new Rectangle(view.Right + 10, y, 4, mark), Theme.Border);
         }
     }
 
