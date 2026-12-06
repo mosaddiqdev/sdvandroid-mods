@@ -161,9 +161,3 @@ jobs:
           path: dist/TailorPreview.zip
           archive: false
           if-no-files-found: error
-
-      - uses: actions/upload-artifact@v7
-        with:
-          path: dist/FarmBlueprints.zip
-          archive: false
-          if-no-files-found: error
