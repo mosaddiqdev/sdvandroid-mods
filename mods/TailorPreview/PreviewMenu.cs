@@ -45,6 +45,9 @@ internal class PreviewMenu : IClickableMenu
     private readonly List<(bool Elsewhere, Rectangle Rect)> modes = new();
     private List<Entry> all => this.state.Elsewhere ? (this.elsewhere ??= Catalog.BuildElsewhere(this.sewing)) : this.sewing;
 
+    private int bodyTop, bodyBottom;
+    private Rectangle? bounds;
+    private readonly Dictionary<string, bool> ready = new();
     private Rectangle panel, close, searchBox, list, preview, recipe, back, action;
     private readonly List<(Kind Kind, Rectangle Rect)> tabs = new();
     private List<Entry> shown = new();
@@ -64,6 +67,7 @@ internal class PreviewMenu : IClickableMenu
         this.choose = choose;
         this.canChoose = canChoose;
         this.fingerDown = fingerDown;
+        Catalog.ResetHave();
         this.sewing = Catalog.Build();
         if (!this.all.Any(e => e.Kind == this.state.Kind) && this.all.Count > 0)
             this.state.Kind = this.all[0].Kind;
@@ -84,35 +88,38 @@ internal class PreviewMenu : IClickableMenu
         this.close = new Rectangle(right - 56, top, 56, 56);
 
         this.modes.Clear();
-        int mx = this.close.X - 20;
+        int mx = this.close.X - 24;
         foreach (var (name, other) in new[] { ("Elsewhere", true), ("Sewing", false) })
         {
-            int w = Ui.TextWidth(name, 1.05f) + 40;
+            int w = Ui.TextWidth(name, 1.05f) + 44;
             mx -= w;
             this.modes.Add((other, new Rectangle(mx, top + 2, w, 52)));
-            mx -= 4;
         }
-
-        this.tabs.Clear();
-        int x = left, tabY = top + 68;
-        foreach (Kind kind in Enum.GetValues<Kind>())
-        {
-            if (!this.all.Any(e => e.Kind == kind))
-                continue;
-            int w = Ui.TextWidth(kind.ToString(), 1.1f) + 48;
-            this.tabs.Add((kind, new Rectangle(x, tabY, w, 52)));
-            x += w + 8;
-        }
-        this.searchBox = new Rectangle(right - 320, tabY, 320, 52);
 
         int barTop = this.panel.Bottom - Pad - BarHeight;
-        int bodyTop = tabY + 52 + 18;
-        int bodyHeight = barTop - Gap - 14 - bodyTop;
+        this.bodyTop = top + 56 + 14 + 18;
+        this.bodyBottom = barTop - Gap - 14;
+        int bodyHeight = this.bodyBottom - this.bodyTop;
         int inner = right - left;
-        int listWidth = inner * 33 / 100, previewWidth = inner * 25 / 100;
-        this.list = new Rectangle(left, bodyTop, listWidth, bodyHeight);
-        this.preview = new Rectangle(this.list.Right + 28, bodyTop, previewWidth - 28, bodyHeight);
-        this.recipe = new Rectangle(this.preview.Right + 28, bodyTop, right - this.preview.Right - 28, bodyHeight);
+        int listWidth = inner * 34 / 100, previewWidth = inner * 31 / 100;
+
+        // tabs and search belong to the list, so they sit on top of it
+        this.tabs.Clear();
+        int x = left;
+        foreach (Kind kind in Enum.GetValues<Kind>())
+        {
+            int count = this.all.Count(e => e.Kind == kind);
+            if (count == 0)
+                continue;
+            int w = Ui.TextWidth(kind.ToString(), 1.05f) + Ui.TextWidth(count.ToString(), 0.8f) + 44;
+            this.tabs.Add((kind, new Rectangle(x, this.bodyTop, w, 52)));
+            x += w + 4;
+        }
+        this.searchBox = new Rectangle(left, this.bodyTop + 62, listWidth, 52);
+        int listTop = this.searchBox.Bottom + 12;
+        this.list = new Rectangle(left, listTop, listWidth, this.bodyBottom - listTop);
+        this.preview = new Rectangle(left + listWidth + 40, this.bodyTop, previewWidth - 40, bodyHeight);
+        this.recipe = new Rectangle(this.preview.Right + 40, this.bodyTop, right - this.preview.Right - 40, bodyHeight);
 
         int buttonWidth = Math.Clamp(inner / 5, 180, 260);
         this.action = new Rectangle(right - buttonWidth, barTop, buttonWidth, BarHeight);
@@ -402,27 +409,37 @@ internal class PreviewMenu : IClickableMenu
         int left = this.panel.X + Pad, right = this.panel.Right - Pad, top = this.panel.Y + Pad;
         Utility.drawTextWithShadow(b, "Tailor Preview", Game1.dialogueFont, new Vector2(left, top - 2), Theme.Text);
         Ui.IconButton(b, this.close, Icon.Close, Theme.Muted);
+
+        // the two lists, as one small switch
+        var switchRect = new Rectangle(this.modes[^1].Rect.X, this.modes[0].Rect.Y, this.modes.Sum(m => m.Rect.Width), 52);
+        Ui.Card(b, switchRect, Theme.Surface, Theme.Border);
         foreach (var (other, rect) in this.modes)
         {
             bool on = other == this.state.Elsewhere;
-            Ui.Text(b, rect, other ? "Elsewhere" : "Sewing", on ? Theme.Text : Theme.Faint, bold: on, center: true, scale: 1.05f);
             if (on)
-                Ui.Fill(b, new Rectangle(rect.X + 14, rect.Bottom - 4, rect.Width - 28, 4), Theme.Accent);
+                Ui.Card(b, new Rectangle(rect.X + 4, rect.Y + 4, rect.Width - 8, rect.Height - 8), Theme.Selected, Theme.Accent);
+            Ui.Text(b, rect, other ? "Elsewhere" : "Sewing", on ? Theme.Text : Theme.Muted, bold: on, center: true, scale: 1.05f);
         }
 
         foreach (var (kind, rect) in this.tabs)
         {
             bool on = kind == this.state.Kind;
-            Ui.Text(b, rect, kind.ToString(), on ? Theme.Text : Theme.Faint, bold: on, center: true, scale: 1.1f);
+            string name = kind.ToString(), count = this.all.Count(e => e.Kind == kind).ToString();
+            int nameWidth = Ui.TextWidth(name, 1.05f), total = nameWidth + 10 + Ui.TextWidth(count, 0.8f);
+            int sx = rect.Center.X - total / 2;
+            Ui.Text(b, new Rectangle(sx, rect.Y, nameWidth, rect.Height), name, on ? Theme.Text : Theme.Muted, bold: on, scale: 1.05f);
+            Ui.Text(b, new Rectangle(sx + nameWidth + 10, rect.Y + 2, total, rect.Height), count, Theme.Faint, scale: 0.8f);
             if (on)
-                Ui.Fill(b, new Rectangle(rect.X + 16, rect.Bottom - 4, rect.Width - 32, 4), Theme.Accent);
+                Ui.Fill(b, new Rectangle(rect.X + 8, rect.Bottom - 4, rect.Width - 16, 4), Theme.Accent);
         }
+        Ui.Fill(b, new Rectangle(left, this.bodyTop + 54, this.list.Width, 2), Theme.Border);
         this.DrawSearch(b);
 
-        Ui.Fill(b, new Rectangle(left, this.list.Y - 10, right - left, 2), Theme.Border);
+        // structure: a line under the header, one above the buttons, and one between each column
+        Ui.Fill(b, new Rectangle(left, this.bodyTop - 18, right - left, 2), Theme.Border);
         Ui.Fill(b, new Rectangle(left, this.action.Y - Gap, right - left, 2), Theme.Border);
-        Ui.Fill(b, new Rectangle(this.list.Right + 13, this.list.Y, 2, this.list.Height), Theme.Border);
-        Ui.Fill(b, new Rectangle(this.preview.Right + 13, this.list.Y, 2, this.list.Height), Theme.Border);
+        Ui.Fill(b, new Rectangle(this.list.Right + 19, this.bodyTop, 2, this.bodyBottom - this.bodyTop), Theme.Border);
+        Ui.Fill(b, new Rectangle(this.preview.Right + 19, this.bodyTop, 2, this.bodyBottom - this.bodyTop), Theme.Border);
 
         if (this.shown.Count == 0)
             Ui.Text(b, this.list, "Nothing found.", Theme.Faint, center: true);
@@ -448,12 +465,21 @@ internal class PreviewMenu : IClickableMenu
     private void DrawSearch(SpriteBatch b)
     {
         bool has = this.state.Search.Length > 0;
-        Ui.Fill(b, new Rectangle(this.searchBox.X, this.searchBox.Bottom - 2, this.searchBox.Width, 2), Theme.Border);
-        Ui.Text(b, new Rectangle(this.searchBox.X + 8, this.searchBox.Y, this.searchBox.Width - 70, this.searchBox.Height),
-            has ? this.state.Search : "Search", has ? Theme.Text : Theme.Faint);
+        Ui.Card(b, this.searchBox, Theme.Surface, Theme.Border);
+        Ui.Text(b, new Rectangle(this.searchBox.X + 20, this.searchBox.Y, this.searchBox.Width - 90, this.searchBox.Height),
+            has ? this.state.Search : "Search by name", has ? Theme.Text : Theme.Faint, scale: 0.95f);
         if (has)
             Ui.IconButton(b, new Rectangle(this.searchBox.Right - 52, this.searchBox.Y, 52, this.searchBox.Height), Icon.Clear, Theme.Muted, 24);
     }
+
+    private bool Ready(Entry entry)
+    {
+        if (!this.ready.TryGetValue(entry.Id, out bool ok))
+            this.ready[entry.Id] = ok = entry.Recipes.Any(r => Catalog.HasAny(r.FirstItemTags) && Catalog.HasAny(r.SecondItemTags));
+        return ok;
+    }
+
+    private bool Picked(Entry entry) => this.state.Hat?.Id == entry.Id || this.state.Shirt?.Id == entry.Id || this.state.Pants?.Id == entry.Id;
 
     private void DrawList(SpriteBatch b)
     {
@@ -469,10 +495,25 @@ internal class PreviewMenu : IClickableMenu
             {
                 Entry entry = this.shown[i];
                 var row = new Rectangle(this.list.X, this.list.Y + i * RowHeight - (int)this.state.Scroll, this.list.Width - 14, RowHeight);
-                if (entry == this.selected)
-                    Ui.Fill(b, row, Theme.Selected * 0.7f);
-                Ui.Item(b, entry.Item, row.X + 8, row.Center.Y - 28, 56);
-                Ui.Text(b, new Rectangle(row.X + 80, row.Y, row.Width - 90, row.Height), entry.Name, Theme.Text, bold: entry == this.selected);
+                bool on = entry == this.selected;
+                if (on)
+                {
+                    Ui.Fill(b, row, Theme.Selected * 0.8f);
+                    Ui.Fill(b, new Rectangle(row.X, row.Y, 6, row.Height - 2), Theme.Accent);
+                }
+                var slot = new Rectangle(row.X + 18, row.Center.Y - 31, 62, 62);
+                Ui.Card(b, slot, Theme.Raised);
+                Ui.Item(b, entry.Item, slot.X + 5, slot.Y + 5, 52);
+                int tx = slot.Right + 18, tw = row.Width - (tx - row.X) - 56;
+                Ui.Text(b, new Rectangle(tx, row.Y + 8, tw, 36), entry.Name, Theme.Text, bold: on);
+                if (this.state.Elsewhere)
+                    Ui.Text(b, new Rectangle(tx, row.Y + 42, tw, 26), entry.Where.Count > 0 ? entry.Where[0] : "Source unknown", Theme.Faint, scale: 0.78f);
+                else if (this.Ready(entry))
+                    Ui.Text(b, new Rectangle(tx, row.Y + 42, tw, 26), "You have the materials", Colors.Have, scale: 0.78f);
+                else
+                    Ui.Text(b, new Rectangle(tx, row.Y + 42, tw, 26), "Needs materials", Theme.Faint, scale: 0.78f);
+                if (this.Picked(entry))
+                    Ui.Check(b, row.Right - 50, row.Center.Y - 18, true);
                 Ui.Fill(b, new Rectangle(row.X, row.Bottom - 2, row.Width, 2), Theme.Border * 0.6f);
             }
         }
@@ -494,10 +535,13 @@ internal class PreviewMenu : IClickableMenu
 
     private void DrawPreview(SpriteBatch b, Entry entry)
     {
-        Ui.Text(b, new Rectangle(this.preview.X, this.preview.Y, this.preview.Width, 44), entry.Name, Theme.Text, bold: true, center: true, scale: 1.15f);
-        Ui.Text(b, new Rectangle(this.preview.X, this.preview.Y + 40, this.preview.Width, 32), entry.Kind.ToString().TrimEnd('s'), Theme.Faint, center: true, scale: 0.9f);
+        var p = this.preview;
+        Ui.Text(b, new Rectangle(p.X, p.Y, p.Width, 48), entry.Name, Theme.Text, bold: true, scale: 1.3f);
+        Ui.Text(b, new Rectangle(p.X, p.Y + 46, p.Width, 30), entry.Kind.ToString().TrimEnd('s'), Theme.Faint, scale: 0.9f);
 
-        var area = new Rectangle(this.preview.X, this.preview.Y + 84, this.preview.Width, this.preview.Height - 84 - 92);
+        var slots = this.OutfitSlots();
+        int outfitTop = slots[0].Item1.Y - 40;
+        var area = new Rectangle(p.X, p.Y + 90, p.Width, outfitTop - 44 - (p.Y + 90));
         if (this.fake != null)
         {
             try
@@ -512,44 +556,92 @@ internal class PreviewMenu : IClickableMenu
         }
         else
             Ui.Item(b, entry.Item, area.Center.X - 64, area.Center.Y - 64, 128);
+        Ui.Text(b, new Rectangle(p.X, outfitTop - 40, p.Width, 28), "Tap to turn around", Theme.Faint, center: true, scale: 0.8f);
 
-        var slots = this.OutfitSlots();
+        Ui.Fill(b, new Rectangle(p.X, outfitTop - 8, p.Width, 2), Theme.Border);
+        Ui.Text(b, new Rectangle(p.X, outfitTop, p.Width, 36), "Outfit", Theme.Text, bold: true, scale: 0.95f);
+        Ui.Text(b, new Rectangle(p.X, outfitTop, p.Width, 36), "tap to take off", Theme.Faint, right: true, scale: 0.75f);
+
+        Farmer me = Game1.player;
+        Item?[] yours = { me.hat.Value, me.shirtItem.Value, me.pantsItem.Value };
         for (int i = 0; i < slots.Length; i++)
         {
             var (rect, label, pick) = slots[i];
-            Ui.Text(b, new Rectangle(rect.X, rect.Y, rect.Width, 22), label, Theme.Faint, center: true, scale: 0.75f);
-            Ui.Text(b, new Rectangle(rect.X, rect.Y + 22, rect.Width, 28), pick?.Name ?? "-", pick != null ? Theme.Text : Theme.Faint, center: true, scale: 0.8f);
+            var box = new Rectangle(rect.Center.X - 34, rect.Y + 26, 68, 68);
+            Ui.Text(b, new Rectangle(rect.X, rect.Y, rect.Width, 26), label, Theme.Muted, center: true, scale: 0.8f);
+            bool current = (i == 0 && entry.Kind == Kind.Hats) || (i == 1 && entry.Kind == Kind.Shirts) || (i == 2 && entry.Kind == Kind.Pants);
+            Ui.Card(b, box, Theme.Raised, current ? Theme.Accent : null);
+            if (pick != null)
+            {
+                Ui.Item(b, pick.Item, box.X + 4, box.Y + 4, 60);
+                Ui.Draw(b, Icon.Close, new Rectangle(box.Right - 22, box.Y + 4, 18, 18), Theme.Selected);
+            }
+            else if (yours[i] != null)
+                Ui.Item(b, yours[i]!, box.X + 4, box.Y + 4, 60, 0.45f);
+            string name = pick?.Name ?? yours[i]?.DisplayName ?? "Nothing";
+            Ui.Text(b, new Rectangle(rect.X + 4, rect.Y + 98, rect.Width - 8, 28), name, pick != null ? Theme.Text : Theme.Faint, center: true, scale: 0.8f);
         }
-        Ui.Text(b, new Rectangle(this.preview.X, this.preview.Bottom - 40, this.preview.Width, 36), "Tap to turn around. Tap a slot to take it off", Theme.Faint, center: true, scale: 0.85f);
     }
 
     private (Rectangle, string, Entry?)[] OutfitSlots()
     {
-        int w = this.preview.Width / 3, y = this.preview.Bottom - 92;
+        int gap = 10, w = (this.preview.Width - gap * 2) / 3, y = this.preview.Bottom - 130;
         return new[]
         {
-            (new Rectangle(this.preview.X, y, w, 50), "Hat", this.state.Hat),
-            (new Rectangle(this.preview.X + w, y, w, 50), "Shirt", this.state.Shirt),
-            (new Rectangle(this.preview.X + 2 * w, y, w, 50), "Pants", this.state.Pants),
+            (new Rectangle(this.preview.X, y, w, 128), "Hat", this.state.Hat),
+            (new Rectangle(this.preview.X + w + gap, y, w, 128), "Shirt", this.state.Shirt),
+            (new Rectangle(this.preview.X + (w + gap) * 2, y, w, 128), "Pants", this.state.Pants),
         };
+    }
+
+    private void Heading(SpriteBatch b, string text)
+    {
+        Ui.Text(b, new Rectangle(this.recipe.X, this.recipe.Y, this.recipe.Width, 48), text, Theme.Text, bold: true, scale: 1.3f);
+    }
+
+    private static List<string> Wrap(string text, int width, float scale)
+    {
+        var lines = new List<string>();
+        string line = "";
+        foreach (string word in text.Split(' '))
+        {
+            string next = line.Length == 0 ? word : line + " " + word;
+            if (line.Length > 0 && Ui.TextWidth(next, scale) > width)
+            {
+                lines.Add(line);
+                line = word;
+            }
+            else
+                line = next;
+        }
+        if (line.Length > 0)
+            lines.Add(line);
+        return lines;
     }
 
     private void DrawWhere(SpriteBatch b, int x, int y)
     {
-        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 44), "Where to get it", Theme.Text, bold: true, scale: 1.15f);
-        y += 60;
+        this.Heading(b, "Where to get it");
+        y += 62;
         if (this.selected!.Where.Count > 0)
         {
             foreach (string place in this.selected.Where.Take(8))
             {
-                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), place, Theme.Text);
-                y += 44;
+                Ui.Fill(b, new Rectangle(x, y + 19, 14, 14), Theme.Accent);
+                Ui.Text(b, new Rectangle(x + 30, y, this.recipe.Width - 30, 52), place, Theme.Text);
+                y += 52;
+                Ui.Fill(b, new Rectangle(x, y - 1, this.recipe.Width, 2), Theme.Border * 0.6f);
             }
             return;
         }
-        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), "No shop or event lists this.", Theme.Text, bold: true);
-        Ui.Text(b, new Rectangle(x, y + 44, this.recipe.Width, 32), "The game gives it out in its own code:", Theme.Faint, scale: 0.9f);
-        Ui.Text(b, new Rectangle(x, y + 78, this.recipe.Width, 32), "a chest, prize, achievement or fishing.", Theme.Faint, scale: 0.9f);
+        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 40), "Not in any shop or event", Theme.Text, bold: true);
+        y += 50;
+        string why = "The game gives this one out in its own code, such as treasure chests, prizes, achievements or fishing. No list in the game shows that, so this mod can't tell you.";
+        foreach (string line in Wrap(why, this.recipe.Width, 0.85f))
+        {
+            Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 32), line, Theme.Faint, scale: 0.85f);
+            y += 34;
+        }
     }
 
     private const int StageWidth = 96, StageHeight = 160;
@@ -586,9 +678,46 @@ internal class PreviewMenu : IClickableMenu
             b.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, null);
         }
 
-        int zoom = Math.Max(1, Math.Min(area.Width / StageWidth, area.Height / StageHeight));
-        var target = new Rectangle(area.Center.X - StageWidth * zoom / 2, area.Center.Y - StageHeight * zoom / 2, StageWidth * zoom, StageHeight * zoom);
-        b.Draw(this.stage, target, Color.White);
+        if (this.bounds == null)
+        {
+            // where the character is on the little picture, so it can be enlarged to fill the space
+            var found = new Rectangle(0, 0, StageWidth, StageHeight);
+            try
+            {
+                var pixels = new Color[StageWidth * StageHeight];
+                this.stage.GetData(pixels);
+                int minX = StageWidth, maxX = 0, minY = StageHeight, maxY = 0;
+                for (int py = 0; py < StageHeight; py++)
+                    for (int px = 0; px < StageWidth; px++)
+                        if (pixels[py * StageWidth + px].A > 0)
+                        {
+                            minX = Math.Min(minX, px); maxX = Math.Max(maxX, px);
+                            minY = Math.Min(minY, py); maxY = Math.Max(maxY, py);
+                        }
+                if (maxX > minX && maxY > minY)
+                {
+                    int x0 = Math.Max(0, minX - 10), y0 = Math.Max(0, minY - 18);
+                    found = new Rectangle(x0, y0, Math.Min(StageWidth, maxX + 11) - x0, Math.Min(StageHeight, maxY + 5) - y0);
+                }
+            }
+            catch (Exception)
+            {
+            }
+            this.bounds = found;
+        }
+
+        Rectangle src = this.bounds.Value;
+        int zoom = Math.Max(1, Math.Min(area.Width / src.Width, area.Height / src.Height));
+        var target = new Rectangle(area.Center.X - src.Width * zoom / 2, area.Center.Y - src.Height * zoom / 2, src.Width * zoom, src.Height * zoom);
+
+        // a soft shadow on the floor under the feet
+        int feet = target.Bottom - 5 * zoom, wide = target.Width * 7 / 10;
+        Color shade = Color.Black * 0.16f;
+        Ui.Fill(b, new Rectangle(target.Center.X - wide * 3 / 10, feet - 10, wide * 6 / 10, 8), shade);
+        Ui.Fill(b, new Rectangle(target.Center.X - wide / 2, feet - 2, wide, 10), shade);
+        Ui.Fill(b, new Rectangle(target.Center.X - wide * 3 / 10, feet + 8, wide * 6 / 10, 8), shade);
+
+        b.Draw(this.stage, target, src, Color.White);
     }
 
     protected override void cleanupBeforeExit()
@@ -606,46 +735,63 @@ internal class PreviewMenu : IClickableMenu
             this.DrawWhere(b, x, y);
             return;
         }
-        Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 44), "How to make it", Theme.Text, bold: true, scale: 1.15f);
-        y += 56;
+        this.Heading(b, "How to make it");
+        y += 62;
 
         for (int p = 0; p < this.plans.Count; p++)
         {
             Plan plan = this.plans[p];
+            int need = (this.plans.Count > 1 ? 40 : 0) + plan.Needs.Count * 170 + 70;
+            if (p > 0 && y + need > this.recipe.Bottom)
+            {
+                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 32), "It can also be made another way.", Theme.Faint, scale: 0.85f);
+                break;
+            }
             if (this.plans.Count > 1)
             {
                 Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 32), $"Way {p + 1}", Theme.Muted, bold: true, scale: 0.95f);
-                y += 36;
+                y += 40;
             }
             for (int n = 0; n < plan.Needs.Count; n++)
             {
-                Need need = plan.Needs[n];
-                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 36), (n == 0 ? "Cloth: " : "With: ") + need.Phrase, Theme.Text, bold: true, scale: 0.95f);
-                y += 40;
+                Need item = plan.Needs[n];
+                var badge = new Rectangle(x, y + 4, 48, 48);
+                Ui.Card(b, badge, Theme.Raised);
+                Ui.Text(b, badge, (n + 1).ToString(), Theme.Selected, bold: true, center: true);
+                int tx = x + 62, tw = this.recipe.Width - 62;
+                Ui.Text(b, new Rectangle(tx, y, tw, 24), n == 0 ? "CLOTH" : "INGREDIENT", Theme.Faint, scale: 0.72f);
+                Ui.Text(b, new Rectangle(tx, y + 24, tw, 34), item.Phrase, Theme.Text, bold: true, scale: 0.95f);
+
+                string status = item.Have > 0 ? $"You have {item.Have}" : "None yet";
+                Color tone = item.Have > 0 ? Colors.Have : Colors.Lack;
+                int sw = Ui.TextWidth(status, 0.82f);
+                Ui.Fill(b, new Rectangle(this.recipe.Right - sw - 24, y + 6, 12, 12), tone);
+                Ui.Text(b, new Rectangle(this.recipe.Right - sw, y, sw, 24), status, tone, bold: true, scale: 0.82f);
+
                 int sx = x;
-                foreach (var (id, count, own) in need.Items)
+                int iy = y + 68;
+                foreach (var (id, count, own) in item.Items)
                 {
-                    Item item = ItemRegistry.Create(id);
-                    Ui.Item(b, item, sx, y, 52, own ? 1f : 0.45f);
+                    var slot = new Rectangle(sx, iy, 64, 64);
+                    Ui.Card(b, slot, Theme.Raised);
+                    Ui.Item(b, ItemRegistry.Create(id), slot.X + 6, slot.Y + 6, 52, own ? 1f : 0.45f);
                     if (own && count > 1)
-                        Ui.Text(b, new Rectangle(sx, y + 46, 52, 22), "x" + count, Theme.Faint, center: true, scale: 0.7f);
-                    sx += 62;
+                        Ui.Text(b, new Rectangle(sx, iy + 66, 64, 22), "x" + count, Theme.Muted, center: true, scale: 0.72f);
+                    sx += 74;
                 }
-                if (need.Items.Count == 0)
-                    Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 52), "No example found", Theme.Faint);
-                y += 72;
-                string status = need.Have > 0 ? $"You have {need.Have}" : "You have none yet";
-                Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 28), status, need.Have > 0 ? Colors.Have : Colors.Lack, bold: true, scale: 0.85f);
-                y += 40;
+                if (item.Items.Count == 0)
+                    Ui.Text(b, new Rectangle(x, iy, this.recipe.Width, 52), "No example found", Theme.Faint);
+                y += 168;
+                Ui.Fill(b, new Rectangle(x, y - 12, this.recipe.Width, 2), Theme.Border * 0.7f);
             }
             Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 28),
-                plan.SpendsSecond ? "The second item is used up." : "The second item is kept.", Theme.Faint, scale: 0.85f);
-            y += 34;
+                plan.SpendsSecond ? "The second item is used up." : "The second item is kept.", Theme.Faint, scale: 0.82f);
+            y += 32;
             if (plan.Pool > 1)
             {
                 Ui.Text(b, new Rectangle(x, y, this.recipe.Width, 28),
-                    this.canChoose ? $"Can make {plan.Pool} things; yours is the one you choose." : $"Makes 1 of {plan.Pool} things at random.", Theme.Muted, scale: 0.85f);
-                y += 34;
+                    this.canChoose ? $"Can make {plan.Pool} things; yours is the one you choose." : $"Makes 1 of {plan.Pool} things at random.", Theme.Muted, scale: 0.82f);
+                y += 32;
             }
             y += 14;
         }

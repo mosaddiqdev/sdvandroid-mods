@@ -225,6 +225,19 @@ internal static class Catalog
         return tag == null ? null : "(O)" + tag.Substring(5);
     }
 
+    private static readonly Dictionary<string, bool> HaveCache = new();
+
+    public static void ResetHave() => HaveCache.Clear();
+
+    /// <summary>Whether you have anything at all which fits the tags. Remembered, since looking through every chest is slow.</summary>
+    public static bool HasAny(IList<string>? tags)
+    {
+        string key = tags == null ? "" : string.Join("|", tags);
+        if (!HaveCache.TryGetValue(key, out bool has))
+            HaveCache[key] = has = Owned(tags).Count > 0;
+        return has;
+    }
+
     /// <summary>What you have anywhere (bag, chests) which fits the tags, most first.</summary>
     public static List<(string Id, int Count)> Owned(IList<string>? tags)
     {

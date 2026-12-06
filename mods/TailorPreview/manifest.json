@@ -1,7 +1,7 @@
 {
   "Name": "Tailor Preview",
   "Author": "You",
-  "Version": "1.2.0",
+  "Version": "1.3.0",
   "Description": "See every sewing machine result on your own character first, and what it takes to make it. Optionally get exactly the one you picked.",
   "UniqueID": "You.TailorPreview",
   "EntryDll": "TailorPreview.dll",

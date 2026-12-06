@@ -1,4 +1,4 @@
-# Tailor Preview 1.2.0
+# Tailor Preview 1.3.0
 
 See what the sewing machine can make on your own character first, and what it takes to make it.
 
@@ -7,6 +7,9 @@ A **Preview** button appears above the sewing machine's window. It opens a scree
 - **List**: everything the sewing machine's recipes can make, in tabs (Shirts, Pants, Hats, Other), with search. It is read from the game's own recipe data, so clothing added by other mods shows too.
 - **Preview**: your character wearing the picked item over what you wear now. Tap the character to turn around.
 - **How to make it**: the cloth and the second item the recipe needs, with the items you have (bag and chests) lit up and a few examples when you have none, how many you have, and whether the second item is used up.
+
+## Layout
+Left: categories with counts, search, and the list (a green line says you already have the materials; a tick means it is in your outfit). Middle: your character, big, with an Outfit row of three slots. Right: the steps to make it, or where to get it.
 
 ## Full outfit
 What you tap stays on: a hat, a shirt and pants you picked all show together on your character. Under the character are three slots (Hat, Shirt, Pants). Tap one to take that pick off.
