@@ -16,6 +16,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/ValleyTint` | Valley Tint | Recolours the outdoor world (Earthy, Soft, Vibrant, Dusk) by shifting the game's own colours |
 | `mods/TailorPreview` | Tailor Preview | See sewing machine results on your character first, and what it takes to make them |
 | `mods/MachineMap` | Machine Map | See every machine you own, where, and what it is doing; shade them on the map |
+| `mods/FarmBlueprints` | Farm Blueprints | Design on an empty practice farm with every item free, save it, then see a see-through copy on your real farm and what it takes |
 | `mods/PocketNotes` | Pocket Notes | One button opens a quiet page to write or paste anything and read it again |
 | `mods/GiftPlanner` | Gift Planner | Plan loved gifts for every villager from your chests and have them given on the next mornings (for Qi's Kindness) |
 | `mods/CataloguePins` | Catalogue Pins | A star on each catalogue row: pin furniture, wallpaper and flooring, and pinned items move to the top |
@@ -34,7 +35,7 @@ One-time setup, so the workflow can read the private `smapi-deps` repo:
    Name `DEPS_TOKEN`, value = the token. Never put the token in a file or a chat.
 4. Actions tab > Build mods > Run workflow.
 
-When the run is green, download `ChestPocket.zip`, `CustomKeys.zip`, `EasyTouch.zip`, `FairKiln.zip`, `FarmDiary.zip`, `MorningMeal.zip`, `PathGuide.zip`, `RangeGuide.zip`, `WalnutRecount.zip`, `AllSeasonSeeds.zip`, `TrinketSpeed.zip`, `ValleyTint.zip`, `GiftPlanner.zip`, `CataloguePins.zip`, `MachineMap.zip`, `TailorPreview.zip`, `PocketNotes.zip` or `ScytheHarvest.zip` from the bottom of the run page and
+When the run is green, download `ChestPocket.zip`, `CustomKeys.zip`, `EasyTouch.zip`, `FairKiln.zip`, `FarmDiary.zip`, `MorningMeal.zip`, `PathGuide.zip`, `RangeGuide.zip`, `WalnutRecount.zip`, `AllSeasonSeeds.zip`, `TrinketSpeed.zip`, `ValleyTint.zip`, `GiftPlanner.zip`, `CataloguePins.zip`, `MachineMap.zip`, `TailorPreview.zip`, `PocketNotes.zip`, `FarmBlueprints.zip` or `ScytheHarvest.zip` from the bottom of the run page and
 install it with the SMAPI launcher on your phone.
 
 ## Build on your PC (optional, needs .NET 9 SDK)

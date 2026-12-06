@@ -25,6 +25,7 @@ namespace StardewModdingAPI
         IInputHelper Input { get; }
         IModRegistry ModRegistry { get; }
         IDataHelper Data { get; }
+        string DirectoryPath { get; }
         TConfig ReadConfig<TConfig>() where TConfig : class, new();
         void WriteConfig<TConfig>(TConfig config) where TConfig : class, new();
     }
@@ -35,6 +36,8 @@ namespace StardewModdingAPI
         void WriteGlobalData<TModel>(string key, TModel? data) where TModel : class;
         TModel? ReadSaveData<TModel>(string key) where TModel : class;
         void WriteSaveData<TModel>(string key, TModel? data) where TModel : class;
+        TModel? ReadJsonFile<TModel>(string path) where TModel : class;
+        void WriteJsonFile<TModel>(string path, TModel? data) where TModel : class;
     }
 
     public interface IGameContentHelper : IModLinked
@@ -87,7 +90,7 @@ namespace StardewModdingAPI
         void Suppress(SButton button);
     }
 
-    public interface ICursorPosition { Vector2 ScreenPixels { get; } }
+    public interface ICursorPosition { Vector2 ScreenPixels { get; } Vector2 Tile { get; } }
 
     public interface IMonitor
     {
@@ -132,6 +135,7 @@ namespace StardewModdingAPI.Events
         IDisplayEvents Display { get; }
         IGameLoopEvents GameLoop { get; }
         IInputEvents Input { get; }
+        IPlayerEvents Player { get; }
     }
 
     public interface IDisplayEvents
@@ -151,6 +155,16 @@ namespace StardewModdingAPI.Events
         event EventHandler<ReturnedToTitleEventArgs> ReturnedToTitle;
         event EventHandler<SavingEventArgs> Saving;
         event EventHandler<SaveLoadedEventArgs> SaveLoaded;
+    }
+
+    public interface IPlayerEvents { event EventHandler<WarpedEventArgs> Warped; }
+
+    public class WarpedEventArgs : EventArgs
+    {
+        public StardewValley.Farmer Player => throw null!;
+        public StardewValley.GameLocation OldLocation => throw null!;
+        public StardewValley.GameLocation NewLocation => throw null!;
+        public bool IsLocalPlayer => throw null!;
     }
 
     public interface IInputEvents { event EventHandler<ButtonPressedEventArgs> ButtonPressed; }

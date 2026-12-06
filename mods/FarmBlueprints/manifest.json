@@ -1,0 +1,12 @@
+{
+  "Name": "Farm Blueprints",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Design on an empty practice farm with every item free, save it as a blueprint, then see a see-through copy on your real farm with a list of what to gather.",
+  "UniqueID": "You.FarmBlueprints",
+  "EntryDll": "FarmBlueprints.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}
