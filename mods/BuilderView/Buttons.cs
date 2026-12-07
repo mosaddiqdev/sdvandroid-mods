@@ -5,7 +5,7 @@ using StardewValley;
 
 namespace BuilderView;
 
-/// <summary>The HUD button: the game's tile shape with a furnace on it, drawn from the game's own sprite.</summary>
+/// <summary>The HUD button: the game's tile shape with this mod's own pixel icon on it.</summary>
 internal static class Buttons
 {
     private const int Pixel = 4;
@@ -17,14 +17,38 @@ internal static class Buttons
     private static readonly Color Lip = new(178, 79, 0);
     private static readonly Color LipDark = new(155, 74, 27);
     private static readonly Color Shadow = new(91, 43, 41);
-    private static Item? sprite;
 
     public static void Draw(SpriteBatch b, Rectangle r, float opacity)
     {
         Tile(b, r, opacity);
-        sprite ??= ItemRegistry.Create("(O)388");   // a wood plank
-        int size = r.Width * 7 / 10;
-        Ui.Item(b, sprite, r.Center.X - size / 2, r.Center.Y - Pixel - size / 2 - 2, size, opacity);
+        Mark(b, r, opacity);
+    }
+
+    /// <summary>
+    /// The icon: a viewfinder (four corner brackets) around nine tiles with the middle one lit. 12 by 12 art pixels.
+    /// </summary>
+    private static void Mark(SpriteBatch b, Rectangle r, float opacity)
+    {
+        const int N = 12;
+        int unit = Math.Max(2, r.Width * 6 / 10 / N);
+        int left = r.Center.X - N * unit / 2, top = r.Center.Y - Pixel - N * unit / 2 + unit;
+
+        bool Bracket(int x, int y) => ((x < 3 || x > 8) && (y == 0 || y == N - 1)) || ((y < 3 || y > 8) && (x == 0 || x == N - 1));
+        // nine tiles (2 by 2 art pixels, 1 apart) at 2-3, 5-6 and 8-9
+        bool Tile(int x, int y) => x is >= 2 and <= 9 && y is >= 2 and <= 9 && (x - 2) % 3 != 2 && (y - 2) % 3 != 2;
+        bool Lit(int x, int y) => x is 5 or 6 && y is 5 or 6;
+
+        void Cell(int x, int y, Color color) =>
+            b.Draw(Game1.staminaRect, new Rectangle(left + x * unit, top + y * unit, unit, unit), color * opacity);
+
+        for (int y = 0; y < N; y++)
+        {
+            for (int x = 0; x < N; x++)
+            {
+                if (Bracket(x, y) || Tile(x, y))
+                    Cell(x, y, Lit(x, y) ? new Color(255, 236, 110) : new Color(255, 248, 226));
+            }
+        }
     }
 
     private static void Tile(SpriteBatch b, Rectangle r, float opacity)

@@ -21,7 +21,7 @@ internal class Bar
     }
 
     /// <summary>Draw the items centred, starting at a height. Items with no action are plain text. Returns the bottom.</summary>
-    public int Draw(SpriteBatch b, int y, IList<BarItem> items)
+    public int Draw(SpriteBatch b, int y, IList<BarItem> items, int? centerX = null)
     {
         this.hits.Clear();
         const int Height = 56, Gap = 8, Inset = 12;
@@ -36,7 +36,7 @@ internal class Bar
         total -= Gap;
 
         Rectangle view = UiView.Rect;
-        var pill = new Rectangle(view.Width / 2 - total / 2 - Inset, y, total + Inset * 2, Height + Inset * 2);
+        var pill = new Rectangle((centerX ?? view.Width / 2) - total / 2 - Inset, y, total + Inset * 2, Height + Inset * 2);
         this.Area = pill;
         Ui.Round(b, pill, Color.Black * 0.55f);
 

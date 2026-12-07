@@ -1,15 +1,21 @@
-# Builder View 1.1.1
+# Builder View 1.2.0
 
-For planning your farm. One plank button on the screen opens a bar with these. They change only how things look; the real time, season, weather and animals' needs are not changed.
+For planning your farm. Tap the button (a viewfinder over a tile grid) to open one panel on the left. Every choice shows all its options at once; the selected one is the light one. They change only how things look; the real time, season, weather and animals' needs are not changed.
 
+**Look**
 - **Time**: Auto, Day, Night. The light stays there all day while the clock runs normally.
 - **Season**: Auto, Spring, Summer, Fall, Winter. Shows the place you are in (outdoors) in that season.
 - **Weather**: Auto, Sun, Rain, Snow, for the place you are in (outdoors).
-- **Animals in**: sends every animal which is outside back into its barn or coop, and keeps them there until you tap it again (remembered between sessions).
-- **Zoom - / Zoom + / Fit**: zoom out past the game's limit, as far as your phone's graphics chip allows (the game draws the world into one picture, and the chip has a largest size; the mod reads it, up to 8192, and shows the limit when you reach it). If the chip only allows 4096, you get no more than the game's own zoom. The limit is written in the SMAPI log when you load a save. Fit shows the whole map.
-- **Grid**: tile lines on the map. Every 5th is stronger, every 10th has its x,y number.
-- **Camera**: the view leaves the player and moves with your finger. Tap Camera again to go back.
-- **Clean**: hides the game's buttons and this mod's bar for a screenshot. Tap the top-left corner to bring them back.
+
+**View**
+- **Zoom - / + / Fit**: zoom out past the game's limit, as far as your phone's graphics chip allows (the game draws the world into one picture, and the chip has a largest size; the mod reads it, up to 8192). If the chip only allows 4096, you get no more than the game's own zoom. The limit is written in the SMAPI log when you load a save. Fit shows the whole map. The number is the current zoom.
+- **Tile grid**: lines on the map. Every 5th is stronger, every 10th has its x,y number.
+- **Free camera**: the view leaves the player and moves with your finger. Switch it off to go back.
+
+**Animals**
+- **Keep animals inside**: sends every animal which is outside back into its barn or coop, and keeps them there until you switch it off (remembered between sessions). They do not go out to eat grass meanwhile.
+
+**Clean view** hides the game's buttons and this panel for a screenshot. Tap the top-left corner to bring them back.
 
 Time, Season, Weather, Grid and Clean go back to normal when you sleep. The camera stops when you change place.
 

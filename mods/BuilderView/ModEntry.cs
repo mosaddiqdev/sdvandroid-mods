@@ -17,7 +17,8 @@ public class ModEntry : Mod
 
     private ModConfig config = new();
     private bool open;
-    private readonly Bar top = new(), bottom = new();
+    private readonly Panel panel = new();
+    private readonly Bar hintBar = new();
     private Rectangle button;
 
     public override void Entry(IModHelper helper)
@@ -188,16 +189,36 @@ public class ModEntry : Mod
 
     // ---- the buttons -------------------------------------------------------------------------------------------
 
-    private List<BarItem> TopItems() => new()
+    private static int Index<T>(T value) where T : struct, Enum => Array.IndexOf(Enum.GetValues(typeof(T)), value);
+
+    private static string[] Names<T>() where T : struct, Enum => Enum.GetNames(typeof(T));
+
+    private List<Row> Rows() => new()
     {
-        new($"Time: {Name(Look.Time)}", () => Look.Time = Next(Look.Time), Look.Time != TimeLook.Auto),
-        new($"Season: {Name(Look.Season)}", () =>
+        new TitleRow("Builder View", () => this.open = false),
+
+        new SectionRow("Look"),
+        new SegRow("Time", Names<TimeLook>(), Index(Look.Time), i => Look.Time = (TimeLook)i),
+        new SegRow("Season", Names<SeasonLook>(), Index(Look.Season), i =>
         {
-            Look.Season = Next(Look.Season);
+            Look.Season = (SeasonLook)i;
             this.RefreshSeason();
-        }, Look.Season != SeasonLook.Auto),
-        new($"Weather: {Name(Look.Weather)}", () => Look.Weather = Next(Look.Weather), Look.Weather != WeatherLook.Auto),
-        new("Animals in", () =>
+        }),
+        new SegRow("Weather", Names<WeatherLook>(), Index(Look.Weather), i => Look.Weather = (WeatherLook)i),
+
+        new SectionRow("View"),
+        new ZoomRow((int)Math.Round(Game1.options.zoomLevel * 100), () => this.Zoom(0.8f), () => this.Zoom(1.25f), this.Fit),
+        new SwitchRow("Tile grid", Look.Grid, () => Look.Grid = !Look.Grid),
+        new SwitchRow("Free camera", Look.Camera, () =>
+        {
+            if (Look.Camera)
+                Camera.Stop();
+            else
+                Camera.Start();
+        }),
+
+        new SectionRow("Animals"),
+        new SwitchRow("Keep animals inside", Look.KeepAnimalsInside, () =>
         {
             Look.KeepAnimalsInside = !Look.KeepAnimalsInside;
             this.config.KeepAnimalsInside = Look.KeepAnimalsInside;
@@ -206,23 +227,9 @@ public class ModEntry : Mod
                 this.SendHome();
             else
                 Game1.addHUDMessage(new HUDMessage("Animals can go out again.") { noIcon = true });
-        }, Look.KeepAnimalsInside)
-    };
+        }),
 
-    private List<BarItem> BottomItems() => new()
-    {
-        new("Zoom -", () => this.Zoom(0.8f)),
-        new("Zoom +", () => this.Zoom(1.25f)),
-        new("Fit", this.Fit),
-        new("Grid", () => Look.Grid = !Look.Grid, Look.Grid),
-        new("Camera", () =>
-        {
-            if (Look.Camera)
-                Camera.Stop();
-            else
-                Camera.Start();
-        }, Look.Camera),
-        new("Clean", () => this.SetClean(true))
+        new ButtonRow("Clean view (hide all buttons)", () => this.SetClean(true))
     };
 
     private void OnRenderedWorld(object? sender, RenderedWorldEventArgs e)
@@ -233,8 +240,8 @@ public class ModEntry : Mod
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
     {
-        this.top.Clear();
-        this.bottom.Clear();
+        this.panel.Clear();
+        this.hintBar.Clear();
         if (!this.CanShow)
             return;
 
@@ -244,7 +251,17 @@ public class ModEntry : Mod
             if (this.hint > 0)
             {
                 this.hint--;
-                new Bar().Draw(b, 8, new List<BarItem> { new("Clean view. Tap the top-left corner to bring the buttons back.", null) });
+                this.hintBar.Draw(b, 8, new List<BarItem> { new("Clean view. Tap the top-left corner to bring the buttons back.", null) });
+            }
+            return;
+        }
+        if (this.open)
+        {
+            this.panel.Draw(b, this.Rows());
+            if (Look.Camera)
+            {
+                int right = this.panel.Area.Right;
+                this.hintBar.Draw(b, 8, new List<BarItem> { new("Drag the screen to look around", null) }, (right + UiView.Rect.Width) / 2);
             }
             return;
         }
@@ -253,13 +270,6 @@ public class ModEntry : Mod
             this.button = this.ButtonArea();
             Buttons.Draw(b, this.button, Math.Clamp(this.config.ButtonOpacity, 20, 100) / 100f);
         }
-        if (!this.open)
-            return;
-
-        int y = this.top.Draw(b, 8, this.TopItems()) + 6;
-        y = this.bottom.Draw(b, y, this.BottomItems()) + 6;
-        if (Look.Camera)
-            new Bar().Draw(b, y, new List<BarItem> { new("Drag the screen to look around", null) });
     }
 
     [EventPriority(EventPriority.High)]
@@ -294,14 +304,14 @@ public class ModEntry : Mod
         Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
         var point = new Point((int)at.X, (int)at.Y);
 
-        if (this.config.ShowButton && this.button.Contains(point))
+        if (!this.open && this.config.ShowButton && this.button.Contains(point))
         {
             this.Helper.Input.Suppress(e.Button);
             Game1.playSound("bigSelect");
             this.open = !this.open;
             return;
         }
-        if (this.open && (this.top.Tap(point) || this.bottom.Tap(point)))
+        if (this.open && this.panel.Tap(point))
         {
             this.Helper.Input.Suppress(e.Button);
             Game1.playSound("smallSelect");
