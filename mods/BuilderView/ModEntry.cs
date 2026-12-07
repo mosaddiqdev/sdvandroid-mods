@@ -37,11 +37,29 @@ public class ModEntry : Mod
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
     }
 
+    private int hint;
+
+    private void SetClean(bool on)
+    {
+        if (Look.Clean == on)
+            return;
+        Look.Clean = on;
+        if (!on)
+            Game1.displayHUD = true;
+        else
+        {
+            this.open = false;
+            this.hint = 300;
+        }
+    }
+
     private void ResetLooks()
     {
         Look.Time = TimeLook.Auto;
         Look.Season = SeasonLook.Auto;
+        Look.Weather = WeatherLook.Auto;
         Look.Grid = false;
+        this.SetClean(false);
         Camera.Stop();
         this.open = false;
     }
@@ -76,21 +94,21 @@ public class ModEntry : Mod
         if (Look.Time != TimeLook.Auto && Game1.currentLocation is { IsOutdoors: true })
         {
             // the game's own light, held at one point of the day (its dark-out shades, from the clock code)
-            Game1.outdoorLight = Look.Time switch
-            {
-                TimeLook.Noon => Game1.ambientLight,
-                TimeLook.Dawn => Game1.eveningColor * 0.15f,
-                TimeLook.Dusk => Game1.eveningColor * 0.3f,
-                _ => Game1.eveningColor * 0.75f
-            };
+            bool rain = Game1.currentLocation.IsRainingHere();
+            Game1.outdoorLight = Look.Time == TimeLook.Day
+                ? (rain ? Game1.ambientLight * 0.3f : Game1.ambientLight)
+                : Game1.eveningColor * (rain ? 0.93f : 0.75f);
         }
+
+        if (Look.Clean && !Game1.eventUp && Game1.activeClickableMenu == null)
+            Game1.displayHUD = false;
 
         if (Look.Camera)
         {
             if (Game1.activeClickableMenu != null || Scene.HudHidden)
                 Camera.Stop();
             else
-                Camera.Tick(this.Helper.Input.IsDown(SButton.MouseLeft));
+                Camera.Tick(this.Helper.Input.IsDown(SButton.MouseLeft), this.Helper.Input.GetCursorPosition().ScreenPixels);
         }
     }
 
@@ -172,13 +190,24 @@ public class ModEntry : Mod
             Look.Season = Next(Look.Season);
             this.RefreshSeason();
         }, Look.Season != SeasonLook.Auto),
-        new("Zoom -", () => this.Zoom(0.8f)),
-        new("Zoom +", () => this.Zoom(1.25f)),
-        new("Fit", this.Fit)
+        new($"Weather: {Name(Look.Weather)}", () => Look.Weather = Next(Look.Weather), Look.Weather != WeatherLook.Auto),
+        new("Animals in", () =>
+        {
+            Look.KeepAnimalsInside = !Look.KeepAnimalsInside;
+            this.config.KeepAnimalsInside = Look.KeepAnimalsInside;
+            this.Helper.WriteConfig(this.config);
+            if (Look.KeepAnimalsInside)
+                this.SendHome();
+            else
+                Game1.addHUDMessage(new HUDMessage("Animals can go out again.") { noIcon = true });
+        }, Look.KeepAnimalsInside)
     };
 
     private List<BarItem> BottomItems() => new()
     {
+        new("Zoom -", () => this.Zoom(0.8f)),
+        new("Zoom +", () => this.Zoom(1.25f)),
+        new("Fit", this.Fit),
         new("Grid", () => Look.Grid = !Look.Grid, Look.Grid),
         new("Camera", () =>
         {
@@ -187,13 +216,7 @@ public class ModEntry : Mod
             else
                 Camera.Start();
         }, Look.Camera),
-        new("Animals home", this.SendHome),
-        new("Keep inside", () =>
-        {
-            Look.KeepAnimalsInside = !Look.KeepAnimalsInside;
-            this.config.KeepAnimalsInside = Look.KeepAnimalsInside;
-            this.Helper.WriteConfig(this.config);
-        }, Look.KeepAnimalsInside)
+        new("Clean", () => this.SetClean(true))
     };
 
     private void OnRenderedWorld(object? sender, RenderedWorldEventArgs e)
@@ -210,6 +233,15 @@ public class ModEntry : Mod
             return;
 
         var b = e.SpriteBatch;
+        if (Look.Clean)
+        {
+            if (this.hint > 0)
+            {
+                this.hint--;
+                new Bar().Draw(b, 8, new List<BarItem> { new("Clean view. Tap the top-left corner to bring the buttons back.", null) });
+            }
+            return;
+        }
         if (this.config.ShowButton)
         {
             this.button = this.ButtonArea();
@@ -230,6 +262,16 @@ public class ModEntry : Mod
         if (!this.CanShow)
             return;
 
+        if (Look.Clean && e.Button == SButton.MouseLeft)
+        {
+            Vector2 c = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+            if (c.X < 140 && c.Y < 140)
+            {
+                this.Helper.Input.Suppress(e.Button);
+                this.SetClean(false);
+            }
+            return;
+        }
         if (e.Button == this.config.OpenKey && e.Button != SButton.None)
         {
             this.open = !this.open;
@@ -257,7 +299,7 @@ public class ModEntry : Mod
         if (Look.Camera)
         {
             this.Helper.Input.Suppress(e.Button);
-            Camera.Press();
+            Camera.Press(e.Cursor.ScreenPixels);
         }
     }
 

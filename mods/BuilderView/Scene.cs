@@ -24,7 +24,8 @@ internal static class Scene
         || Game1.currentLocation?.currentEvent != null
         || Game1.farmEvent != null
         || Game1.currentMinigame != null
-        || !Game1.displayHUD
-        || !Game1.IsHudDrawn
+        || (!Game1.displayHUD && !Look.Clean)   // clean view hides the game's own HUD on purpose
+        || Game1.gameMode != 3
+        || Game1.panMode
         || Game1.game1.takingMapScreenshot;   // keep our buttons out of screenshots
 }

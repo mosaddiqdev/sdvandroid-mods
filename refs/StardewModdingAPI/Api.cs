@@ -86,6 +86,7 @@ namespace StardewModdingAPI
     public interface IInputHelper : IModLinked
     {
         bool IsDown(SButton button);
+        ICursorPosition GetCursorPosition();
         bool IsSuppressed(SButton button);
         void Suppress(SButton button);
     }

@@ -41,6 +41,13 @@ internal static class Patches
             harmony.Patch(AccessTools.Method(typeof(Game1), nameof(Game1.isStartingToGetDarkOut), new[] { typeof(GameLocation) }), postfix: Post(nameof(Dark)));
         });
 
+        Try("the weather look", () =>
+        {
+            harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.IsRainingHere), Type.EmptyTypes), postfix: Post(nameof(RainHere)));
+            harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.IsSnowingHere), Type.EmptyTypes), postfix: Post(nameof(SnowHere)));
+            harmony.Patch(AccessTools.Method(typeof(GameLocation), nameof(GameLocation.IsLightningHere), Type.EmptyTypes), postfix: Post(nameof(LightningHere)));
+        });
+
         Try("more zoom", () =>
         {
             Type? pinch = typeof(Game1).Assembly.GetTypes().FirstOrDefault(t => t.Name == "PinchZoom");
@@ -79,7 +86,25 @@ internal static class Patches
     public static void Dark(GameLocation? __0, ref bool __result)
     {
         if (Look.Time != TimeLook.Auto && (__0 == null || __0 == Game1.currentLocation))
-            __result = Look.Time is TimeLook.Dusk or TimeLook.Night;
+            __result = Look.Time == TimeLook.Night;
+    }
+
+    public static void RainHere(GameLocation __instance, ref bool __result)
+    {
+        if (Look.Weather != WeatherLook.Auto && Here(__instance))
+            __result = Look.Weather == WeatherLook.Rain;
+    }
+
+    public static void SnowHere(GameLocation __instance, ref bool __result)
+    {
+        if (Look.Weather != WeatherLook.Auto && Here(__instance))
+            __result = Look.Weather == WeatherLook.Snow;
+    }
+
+    public static void LightningHere(GameLocation __instance, ref bool __result)
+    {
+        if (Look.Weather is WeatherLook.Sun or WeatherLook.Snow && Here(__instance))
+            __result = false;
     }
 
     public static void MinZoom(ref float __result)

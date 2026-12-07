@@ -15,7 +15,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/TrinketSpeed` | Trinket Speed | Wearing any trinket gives +1 speed (like coffee) |
 | `mods/ValleyTint` | Valley Tint | Recolours the outdoor world (Earthy, Soft, Vibrant, Dusk) by shifting the game's own colours |
 | `mods/TailorPreview` | Tailor Preview | See sewing machine results on your character first, and what it takes to make them |
-| `mods/BuilderView` | Builder View | Tile grid, free camera, far zoom, day/night look, season look, and animals kept in their buildings |
+| `mods/BuilderView` | Builder View | Tile grid, free camera, far zoom, day/night, season and weather look, clean view, and animals kept in their buildings |
 | `mods/MachineMap` | Machine Map | See every machine you own, where, and what it is doing; shade them on the map |
 | `mods/PocketNotes` | Pocket Notes | One button opens a quiet page to write or paste anything and read it again |
 | `mods/GiftPlanner` | Gift Planner | Plan loved gifts for every villager from your chests and have them given on the next mornings (for Qi's Kindness) |
