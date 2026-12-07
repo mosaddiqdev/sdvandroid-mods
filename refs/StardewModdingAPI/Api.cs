@@ -154,6 +154,7 @@ namespace StardewModdingAPI.Events
         event EventHandler<UpdateTickedEventArgs> UpdateTicked;
         event EventHandler<ReturnedToTitleEventArgs> ReturnedToTitle;
         event EventHandler<SavingEventArgs> Saving;
+        event EventHandler<DayEndingEventArgs> DayEnding;
         event EventHandler<SaveLoadedEventArgs> SaveLoaded;
     }
 
@@ -196,6 +197,7 @@ namespace StardewModdingAPI.Events
     public class UpdateTickingEventArgs : EventArgs { }
     public class UpdateTickedEventArgs : EventArgs { }
     public class SavingEventArgs : EventArgs { }
+    public class DayEndingEventArgs : EventArgs { }
     public class SaveLoadedEventArgs : EventArgs { }
     public class ReturnedToTitleEventArgs : EventArgs { }
 }

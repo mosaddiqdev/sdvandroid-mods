@@ -1,0 +1,295 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+
+namespace BuilderView;
+
+/// <summary>Look at your farm the way a builder wants to: any light, any season, far out, free camera, tile grid. Looks only.</summary>
+public class ModEntry : Mod
+{
+    private const int BaseSize = 80;
+
+    private ModConfig config = new();
+    private bool open;
+    private readonly Bar top = new(), bottom = new();
+    private Rectangle button;
+
+    public override void Entry(IModHelper helper)
+    {
+        this.config = helper.ReadConfig<ModConfig>();
+        Look.MinZoom = Math.Clamp(this.config.ZoomOutLimit, 5, 100) / 100f;
+        Look.KeepAnimalsInside = this.config.KeepAnimalsInside;
+        Patches.Apply(new Harmony(this.ModManifest.UniqueID), this.Monitor);
+
+        helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.ResetLooks();
+        helper.Events.GameLoop.DayEnding += (_, _) => this.ResetLooks();
+        helper.Events.GameLoop.Saving += (_, _) => this.ResetLooks();
+        helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
+        helper.Events.Player.Warped += this.OnWarped;
+        helper.Events.Display.RenderedWorld += this.OnRenderedWorld;
+        helper.Events.Display.RenderedHud += this.OnRenderedHud;
+        helper.Events.Input.ButtonPressed += this.OnButtonPressed;
+    }
+
+    private void ResetLooks()
+    {
+        Look.Time = TimeLook.Auto;
+        Look.Season = SeasonLook.Auto;
+        Look.Grid = false;
+        Camera.Stop();
+        this.open = false;
+    }
+
+    private bool CanShow => Context.IsWorldReady && Game1.activeClickableMenu == null && !Scene.HudHidden
+        && !Game1.globalFade && !Game1.isWarping && !Game1.newDay;
+
+    private Rectangle ButtonArea()
+    {
+        Rectangle view = UiView.Rect;
+        int size = BaseSize * Math.Clamp(this.config.ButtonSize, 60, 180) / 100;
+        int x = Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - size);
+        int y = Math.Clamp(view.Height * this.config.ButtonY / 100, 0, Math.Max(0, view.Height - size));
+        return new Rectangle(x, y, size, size);
+    }
+
+    // ---- the looks ---------------------------------------------------------------------------------------------
+
+    private static string Name<T>(T value) where T : struct, Enum => value.ToString();
+
+    private static T Next<T>(T value) where T : struct, Enum
+    {
+        var all = (T[])Enum.GetValues(typeof(T));
+        return all[(Array.IndexOf(all, value) + 1) % all.Length];
+    }
+
+    private void OnUpdateTicked(object? sender, UpdateTickedEventArgs e)
+    {
+        if (!Context.IsWorldReady)
+            return;
+
+        if (Look.Time != TimeLook.Auto && Game1.currentLocation is { IsOutdoors: true })
+        {
+            // the game's own light, held at one point of the day (its dark-out shades, from the clock code)
+            Game1.outdoorLight = Look.Time switch
+            {
+                TimeLook.Noon => Game1.ambientLight,
+                TimeLook.Dawn => Game1.eveningColor * 0.15f,
+                TimeLook.Dusk => Game1.eveningColor * 0.3f,
+                _ => Game1.eveningColor * 0.75f
+            };
+        }
+
+        if (Look.Camera)
+        {
+            if (Game1.activeClickableMenu != null || Scene.HudHidden)
+                Camera.Stop();
+            else
+                Camera.Tick(this.Helper.Input.IsDown(SButton.MouseLeft));
+        }
+    }
+
+    private void OnWarped(object? sender, WarpedEventArgs e)
+    {
+        Camera.Stop();   // a new place: the view follows the player again
+        if (Look.Season != SeasonLook.Auto)
+            this.RefreshSeason();
+    }
+
+    private void RefreshSeason()
+    {
+        try
+        {
+            Game1.currentLocation?.updateSeasonalTileSheets();
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.LogOnce("Couldn't refresh the season look: " + ex.Message, LogLevel.Warn);
+        }
+    }
+
+    // ---- zoom --------------------------------------------------------------------------------------------------
+
+    private void SetZoom(float zoom)
+    {
+        float floor = Look.MinZoom ?? 0.05f;
+        zoom = Math.Clamp(zoom, Math.Min(floor, 0.05f) , 4f);
+        zoom = Math.Max(zoom, floor);
+        try
+        {
+            Type? pinch = typeof(Game1).Assembly.GetType("PinchZoom") ?? Array.Find(typeof(Game1).Assembly.GetTypes(), t => t.Name == "PinchZoom");
+            object? instance = pinch?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
+            pinch?.GetMethod("SetZoomLevel")?.Invoke(instance, new object[] { zoom });
+            Game1.options.desiredBaseZoomLevel = zoom;
+            if (Look.Camera)
+                Game1.clampViewportToGameMap();
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.LogOnce("Couldn't change zoom: " + ex.Message, LogLevel.Warn);
+        }
+    }
+
+    private void Zoom(float by) => this.SetZoom(Game1.options.zoomLevel * by);
+
+    /// <summary>Zoom so the whole map fits on the screen.</summary>
+    private void Fit()
+    {
+        var map = Game1.currentLocation?.Map;
+        if (map == null || map.DisplayWidth <= 0 || map.DisplayHeight <= 0)
+            return;
+        float fit = Math.Min((float)Game1.viewport.Width / map.DisplayWidth, (float)Game1.viewport.Height / map.DisplayHeight);
+        this.SetZoom(Game1.options.zoomLevel * fit * 0.97f);
+    }
+
+    // ---- animals -----------------------------------------------------------------------------------------------
+
+    private void SendHome()
+    {
+        int sent = 0;
+        foreach (FarmAnimal animal in Game1.getFarm().animals.Values)
+        {
+            if (animal.currentLocation == null || animal.home == null || animal.currentLocation == animal.home.GetIndoors())
+                continue;
+            animal.warpHome();
+            sent++;
+        }
+        Game1.addHUDMessage(new HUDMessage(sent > 0 ? $"{sent} animals sent home." : "All animals are already home.") { noIcon = true });
+    }
+
+    // ---- the buttons -------------------------------------------------------------------------------------------
+
+    private List<BarItem> TopItems() => new()
+    {
+        new($"Time: {Name(Look.Time)}", () => Look.Time = Next(Look.Time), Look.Time != TimeLook.Auto),
+        new($"Season: {Name(Look.Season)}", () =>
+        {
+            Look.Season = Next(Look.Season);
+            this.RefreshSeason();
+        }, Look.Season != SeasonLook.Auto),
+        new("Zoom -", () => this.Zoom(0.8f)),
+        new("Zoom +", () => this.Zoom(1.25f)),
+        new("Fit", this.Fit)
+    };
+
+    private List<BarItem> BottomItems() => new()
+    {
+        new("Grid", () => Look.Grid = !Look.Grid, Look.Grid),
+        new("Camera", () =>
+        {
+            if (Look.Camera)
+                Camera.Stop();
+            else
+                Camera.Start();
+        }, Look.Camera),
+        new("Animals home", this.SendHome),
+        new("Keep inside", () =>
+        {
+            Look.KeepAnimalsInside = !Look.KeepAnimalsInside;
+            this.config.KeepAnimalsInside = Look.KeepAnimalsInside;
+            this.Helper.WriteConfig(this.config);
+        }, Look.KeepAnimalsInside)
+    };
+
+    private void OnRenderedWorld(object? sender, RenderedWorldEventArgs e)
+    {
+        if (Look.Grid && Context.IsWorldReady && !Scene.HudHidden && Game1.activeClickableMenu == null)
+            Grid.Draw(e.SpriteBatch, Math.Clamp(this.config.GridStrength, 10, 100));
+    }
+
+    private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
+    {
+        this.top.Clear();
+        this.bottom.Clear();
+        if (!this.CanShow)
+            return;
+
+        var b = e.SpriteBatch;
+        if (this.config.ShowButton)
+        {
+            this.button = this.ButtonArea();
+            Buttons.Draw(b, this.button, Math.Clamp(this.config.ButtonOpacity, 20, 100) / 100f);
+        }
+        if (!this.open)
+            return;
+
+        int y = this.top.Draw(b, 8, this.TopItems()) + 6;
+        y = this.bottom.Draw(b, y, this.BottomItems()) + 6;
+        if (Look.Camera)
+            new Bar().Draw(b, y, new List<BarItem> { new("Drag the screen to look around", null) });
+    }
+
+    [EventPriority(EventPriority.High)]
+    private void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
+    {
+        if (!this.CanShow)
+            return;
+
+        if (e.Button == this.config.OpenKey && e.Button != SButton.None)
+        {
+            this.open = !this.open;
+            return;
+        }
+        if (e.Button != SButton.MouseLeft)
+            return;
+
+        Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+        var point = new Point((int)at.X, (int)at.Y);
+
+        if (this.config.ShowButton && this.button.Contains(point))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Game1.playSound("bigSelect");
+            this.open = !this.open;
+            return;
+        }
+        if (this.open && (this.top.Tap(point) || this.bottom.Tap(point)))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Game1.playSound("smallSelect");
+            return;
+        }
+        if (Look.Camera)
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Camera.Press();
+        }
+    }
+
+    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    {
+        var gmcm = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
+        if (gmcm == null)
+            return;
+
+        gmcm.Register(this.ModManifest, () => this.config = new ModConfig(), () =>
+        {
+            this.Helper.WriteConfig(this.config);
+            Look.MinZoom = Math.Clamp(this.config.ZoomOutLimit, 5, 100) / 100f;
+            Look.KeepAnimalsInside = this.config.KeepAnimalsInside;
+        });
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowButton, v => this.config.ShowButton = v,
+            () => "Button", () => "A small plank button on the game screen. Tap it to show or hide the builder bar.");
+        gmcm.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v,
+            () => "Open key", () => "A key which shows or hides the bar. None = off.");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ZoomOutLimit, v => this.config.ZoomOutLimit = v,
+            () => "Furthest zoom out", () => "Lower = see more. Very low values may be slow on weak phones.", min: 5, max: 60, interval: 5, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.GridStrength, v => this.config.GridStrength = v,
+            () => "Grid strength", min: 10, max: 100, interval: 10, formatValue: v => v + "%");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.KeepAnimalsInside, v => this.config.KeepAnimalsInside = v,
+            () => "Keep animals inside", () => "Animals stay in their barn or coop until this is off. Also in the bar.");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v,
+            () => "Button: left-right", () => "As a percent of the screen width.", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v,
+            () => "Button: up-down", () => "As a percent of the screen height.", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonSize, v => this.config.ButtonSize = v,
+            () => "Button size", min: 60, max: 180, interval: 10, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonOpacity, v => this.config.ButtonOpacity = v,
+            () => "Button strength", min: 20, max: 100, interval: 10, formatValue: v => v + "%");
+    }
+}
