@@ -130,6 +130,15 @@ public class ModEntry : Mod
         if (e.Button != SButton.MouseLeft)
             return;
 
+        // any other tap while it works means the player wants control back
+        Vector2 tap = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+        if (this.miner.Running && !(this.config.ShowButton && this.button.Contains(new Point((int)tap.X, (int)tap.Y))))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            this.miner.Stop("You took control. Auto Miner stopped.");
+            return;
+        }
+
         Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
         var point = new Point((int)at.X, (int)at.Y);
 

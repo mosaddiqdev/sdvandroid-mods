@@ -14,7 +14,7 @@ using SObject = StardewValley.Object;
 
 namespace AutoMiner;
 
-internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Twig, Forage }
+internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Twig, Forage, Weeds }
 
 /// <summary>One thing to do: stand at <see cref="Stand"/>, face <see cref="Tile"/>, and break it, pick it up, or climb it.</summary>
 internal class Job
@@ -39,9 +39,10 @@ internal class Miner
 {
     private const int LateHour = 2500;      // 1 AM: stop before the farmer passes out at 2 AM
     private const int MaxSwings = 14;
-    private const int MaxReplans = 3;
-    private const int Look = 8;             // how many of the nearest targets get a path test per plan
-    private const int PathLimit = 250;
+    private const int MaxReplans = 8;
+    private const int MonsterWait = 600;   // 10 seconds of waiting, then give up
+    private const int Look = 5;             // how many of the nearest targets get a path test per plan
+    private const int PathLimit = 1200;
 
     private static readonly HashSet<string> OreIds = new() { "751", "290", "764", "765", "95" };
     private static readonly HashSet<string> GemIds = new() { "2", "4", "6", "8", "10", "12", "14", "44", "46", "75", "76", "77", "819", "843", "844" };
@@ -57,6 +58,8 @@ internal class Miner
     private int previousTool = -1;
     private readonly HashSet<Point> skip = new();
     private bool noLadderWarned;
+    private int monsterWait, eatTries;
+    private float eatMark;
 
     public bool Running { get; private set; }
 
@@ -122,6 +125,7 @@ internal class Miner
         this.skip.Clear();
         this.noLadderWarned = false;
         this.lastLocation = null;
+        this.monsterWait = this.eatTries = 0;
     }
 
     public void OnWarped() => this.Reset();
@@ -189,25 +193,35 @@ internal class Miner
         if (player.IsBusyDoingSomething() && player.controller == null)
             return;
 
+        // eating comes first: a hungry farmer next to a monster still needs the meal
+        if (this.Cfg.EatWhenLow && this.NeedsFood())
+        {
+            float now = player.health + player.Stamina;
+            if (now > this.eatMark)
+                this.eatTries = 0;
+            if (this.eatTries < 4 && this.TryEat())
+            {
+                this.eatMark = now;
+                this.eatTries++;
+                this.Status = "Eating";
+                return;
+            }
+            this.Stop(this.eatTries >= 4 ? "Eating did not help. Auto Miner stopped." : "Low on health or energy and there is no food. Auto Miner stopped.");
+            return;
+        }
+
         // monsters: stop walking and wait until the player has dealt with them
         if (this.Cfg.PauseNearMonsters && this.MonsterNear(mine))
         {
             player.controller = null;
             player.Halt();
             this.Status = "Paused: monster nearby";
+            if (++this.monsterWait > MonsterWait)
+                this.Stop("A monster is still close. Auto Miner stopped.");
             return;
         }
+        this.monsterWait = 0;
 
-        if (this.Cfg.EatWhenLow && this.NeedsFood())
-        {
-            if (this.TryEat())
-            {
-                this.Status = "Eating";
-                return;
-            }
-            this.Stop("Low on health or energy and there is no food. Auto Miner stopped.");
-            return;
-        }
         if (player.Stamina < 4f)
         {
             this.Stop("Out of energy. Auto Miner stopped.");
@@ -367,6 +381,8 @@ internal class Miner
             return Kind.Crate;
         if (o.IsTwig())
             return Kind.Twig;
+        if (o.IsWeeds())
+            return Kind.Weeds;
         if (o.IsBreakableStone())
         {
             if (OreIds.Contains(o.ItemId))
@@ -441,7 +457,7 @@ internal class Miner
                 Job? j = this.JobFor(mine, me, t, "Clearing the way");
                 if (j == null)
                     continue;
-                int score = (j.Path?.Count ?? 0) + 2 * Distance(t.Tile, goal);
+                int score = (j.Path?.Count ?? 0) + 2 * Distance(t.Tile, goal) + Penalty(t.Kind);
                 if (score < bestScore)
                 {
                     bestScore = score;
@@ -480,7 +496,7 @@ internal class Miner
             }
         }
 
-        foreach (Point stand in around.OrderBy(s => Distance(me, s)).Take(4))
+        foreach (Point stand in around.OrderBy(s => Distance(me, s)).Take(3))
         {
             Stack<Point>? path = stand == me ? new Stack<Point>() : this.FindPath(mine, me, stand);
             if (path == null)
@@ -548,6 +564,10 @@ internal class Miner
         if (best < 0)
             return false;
 
+        p.controller = null;
+        p.Halt();
+        if (this.job != null)
+            this.job.Path = null;
         p.CurrentToolIndex = best;
         p.eatHeldObject();
         this.eating = true;
@@ -580,6 +600,14 @@ internal class Miner
         return -1;
     }
 
+    /// <summary>Between two things that block the way, break the plain one first (not the crate the player switched off).</summary>
+    private static int Penalty(Kind kind) => kind switch
+    {
+        Kind.Stone or Kind.Twig or Kind.Weeds => 0,
+        Kind.Ore or Kind.Gem or Kind.Boulder => 6,
+        _ => 14
+    };
+
     private static int Distance(Point a, Point b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
 
     private static int DirectionTo(Point from, Point to)
@@ -598,6 +626,7 @@ internal class Miner
         Kind.Stone => "stone",
         Kind.Crate => "a crate",
         Kind.Forage => "forage",
+        Kind.Weeds => "weeds",
         _ => "something"
     };
 }
