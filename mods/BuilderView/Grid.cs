@@ -16,8 +16,8 @@ internal static class Grid
 
         var view = Game1.viewport;
         float zoom = Math.Max(0.05f, Game1.options.zoomLevel);
-        int viewWidth = (int)(Game1.graphics.GraphicsDevice.Viewport.Width / zoom) + 128;
-        int viewHeight = (int)(Game1.graphics.GraphicsDevice.Viewport.Height / zoom) + 128;
+        int viewWidth = view.Width + 128;   // the view is already in world pixels
+        int viewHeight = view.Height + 128;
         int tilesWide = place.Map.DisplayWidth / 64, tilesHigh = place.Map.DisplayHeight / 64;
         if (tilesWide <= 0 || tilesHigh <= 0)
             return;

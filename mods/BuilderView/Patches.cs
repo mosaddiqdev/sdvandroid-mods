@@ -109,8 +109,8 @@ internal static class Patches
 
     public static void MinZoom(ref float __result)
     {
-        if (Look.MinZoom is float limit)
-            __result = Math.Min(__result, limit);
+        if (Look.MinZoom != null)
+            __result = Math.Min(__result, ZoomLimit.Floor);
     }
 
     /// <summary>The check which lets an animal walk out of its building runs here; skip it while they should stay in.</summary>

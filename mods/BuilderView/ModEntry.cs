@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Microsoft.Xna.Framework;
@@ -24,6 +25,7 @@ public class ModEntry : Mod
         this.config = helper.ReadConfig<ModConfig>();
         Look.MinZoom = Math.Clamp(this.config.ZoomOutLimit, 5, 100) / 100f;
         Look.KeepAnimalsInside = this.config.KeepAnimalsInside;
+        helper.Events.GameLoop.SaveLoaded += (_, _) => this.Monitor.Log($"Zoom out limit: {Math.Round(ZoomLimit.Floor * 100)}% ({ZoomLimit.Note}).", LogLevel.Info);
         Patches.Apply(new Harmony(this.ModManifest.UniqueID), this.Monitor);
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
@@ -135,17 +137,21 @@ public class ModEntry : Mod
 
     private void SetZoom(float zoom)
     {
-        float floor = Look.MinZoom ?? 0.05f;
-        zoom = Math.Clamp(zoom, Math.Min(floor, 0.05f) , 4f);
-        zoom = Math.Max(zoom, floor);
+        float floor = ZoomLimit.Floor;
+        if (zoom < floor)
+        {
+            zoom = floor;
+            Game1.addHUDMessage(new HUDMessage($"Furthest zoom out on this phone: {Math.Round(floor * 100)}%") { noIcon = true });
+        }
+        zoom = Math.Min(zoom, 4f);
         try
         {
-            Type? pinch = typeof(Game1).Assembly.GetType("PinchZoom") ?? Array.Find(typeof(Game1).Assembly.GetTypes(), t => t.Name == "PinchZoom");
+            // the same steps as the game's own pinch zoom; the game then resizes its screen and keeps the view centred
+            Type? pinch = Array.Find(typeof(Game1).Assembly.GetTypes(), t => t.Name == "PinchZoom");
             object? instance = pinch?.GetProperty("Instance", BindingFlags.Public | BindingFlags.Static)?.GetValue(null);
             pinch?.GetMethod("SetZoomLevel")?.Invoke(instance, new object[] { zoom });
             Game1.options.desiredBaseZoomLevel = zoom;
-            if (Look.Camera)
-                Game1.clampViewportToGameMap();
+            Game1.game1.refreshWindowSettings();
         }
         catch (Exception ex)
         {
@@ -170,7 +176,7 @@ public class ModEntry : Mod
     private void SendHome()
     {
         int sent = 0;
-        foreach (FarmAnimal animal in Game1.getFarm().animals.Values)
+        foreach (FarmAnimal animal in Game1.getFarm().animals.Values.ToList())   // a copy: sending one home changes the list
         {
             if (animal.currentLocation == null || animal.home == null || animal.currentLocation == animal.home.GetIndoors())
                 continue;
@@ -270,6 +276,11 @@ public class ModEntry : Mod
                 this.Helper.Input.Suppress(e.Button);
                 this.SetClean(false);
             }
+            else if (Look.Camera)
+            {
+                this.Helper.Input.Suppress(e.Button);
+                Camera.Press(e.Cursor.ScreenPixels);
+            }
             return;
         }
         if (e.Button == this.config.OpenKey && e.Button != SButton.None)
@@ -320,7 +331,7 @@ public class ModEntry : Mod
         gmcm.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v,
             () => "Open key", () => "A key which shows or hides the bar. None = off.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ZoomOutLimit, v => this.config.ZoomOutLimit = v,
-            () => "Furthest zoom out", () => "Lower = see more. Very low values may be slow on weak phones.", min: 5, max: 60, interval: 5, formatValue: v => v + "%");
+            () => "Furthest zoom out", () => "Lower = see more. Your phone's graphics chip sets its own limit, which applies anyway.", min: 5, max: 60, interval: 5, formatValue: v => v + "%");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.GridStrength, v => this.config.GridStrength = v,
             () => "Grid strength", min: 10, max: 100, interval: 10, formatValue: v => v + "%");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.KeepAnimalsInside, v => this.config.KeepAnimalsInside = v,
