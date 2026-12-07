@@ -11,6 +11,16 @@ namespace xTile.Dimensions
     }
 }
 
+namespace xTile.Dimensions
+{
+    public struct Location
+    {
+        public int X;
+        public int Y;
+        public Location(int x, int y) { X = x; Y = y; }
+    }
+}
+
 namespace xTile
 {
     public class Map

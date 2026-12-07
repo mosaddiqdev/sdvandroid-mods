@@ -1,0 +1,16 @@
+# Auto Miner
+
+In the mines, tapping every rock and walking to it again and again is tiring on a phone. Tap one button and the farmer does the rounds.
+
+- Walks to each ore, gem, geode and boulder and mines it.
+- Breaks anything that blocks the path.
+- Eats food when health or energy is low.
+- Optional: crates and barrels, forage, plain stone, and taking the ladder down when done.
+- Stops by itself at 1 AM, with a full backpack, with no food when low, or when you touch the joystick or any button.
+- Pauses while a monster is close.
+
+Works only inside the mines and Skull Cavern. You need a pickaxe in your backpack.
+
+Tap the pickaxe button to open the panel, then Start mining. Tap the button again (it shows a stop square) to stop. Keyboard: N. Settings are also in Generic Mod Config Menu.
+
+Not tested on a phone yet.

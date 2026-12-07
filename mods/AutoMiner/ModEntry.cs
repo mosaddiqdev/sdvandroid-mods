@@ -1,0 +1,178 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using StardewModdingAPI;
+using StardewModdingAPI.Events;
+using StardewValley;
+using StardewValley.Locations;
+
+namespace AutoMiner;
+
+/// <summary>Mobile players have to tap, walk, tap again for every rock. One tap here does the rounds.</summary>
+public class ModEntry : Mod
+{
+    private const int BaseSize = 80;
+
+    private ModConfig config = new();
+    private Miner miner = null!;
+    private readonly Panel panel = new();
+    private readonly Bar pill = new();
+    private bool open;
+    private Rectangle button;
+
+    public override void Entry(IModHelper helper)
+    {
+        this.config = helper.ReadConfig<ModConfig>();
+        this.miner = new Miner(() => this.config, text => Game1.addHUDMessage(new HUDMessage(text) { noIcon = true }));
+
+        helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
+        helper.Events.GameLoop.UpdateTicked += (_, _) => this.miner.Tick();
+        helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.miner.Stop();
+        helper.Events.GameLoop.DayEnding += (_, _) => this.miner.Stop();
+        helper.Events.Player.Warped += (_, _) => this.miner.OnWarped();
+        helper.Events.Display.RenderedHud += this.OnRenderedHud;
+        helper.Events.Input.ButtonPressed += this.OnButtonPressed;
+    }
+
+    private bool CanShow => Context.IsWorldReady && Game1.currentLocation is MineShaft && Game1.activeClickableMenu == null
+        && !Scene.HudHidden && !Game1.globalFade && !Game1.isWarping && !Game1.newDay;
+
+    private Rectangle ButtonArea()
+    {
+        Rectangle view = UiView.Rect;
+        int size = BaseSize * Math.Clamp(this.config.ButtonSize, 60, 180) / 100;
+        int x = Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - size);
+        int y = Math.Clamp(view.Height * this.config.ButtonY / 100, 0, Math.Max(0, view.Height - size));
+        return new Rectangle(x, y, size, size);
+    }
+
+    private void Save() => this.Helper.WriteConfig(this.config);
+
+    private SwitchRow Switch(string label, Func<bool> get, Action<bool> set) =>
+        new(label, get(), () =>
+        {
+            set(!get());
+            this.Save();
+        });
+
+    private List<Row> Rows() => new()
+    {
+        new TitleRow("Auto Miner", () => this.open = false),
+        new ButtonRow(this.miner.Running ? "Stop" : "Start mining", () =>
+        {
+            if (this.miner.Running)
+                this.miner.Stop();
+            else
+            {
+                this.miner.Start();
+                this.open = !this.miner.Running;   // out of the way while it works
+            }
+        }),
+
+        new SectionRow("Mine"),
+        this.Switch("Ores", () => this.config.Ores, v => this.config.Ores = v),
+        this.Switch("Gems and geodes", () => this.config.Gems, v => this.config.Gems = v),
+        this.Switch("Boulders", () => this.config.Boulders, v => this.config.Boulders = v),
+        this.Switch("Plain stone", () => this.config.Stone, v => this.config.Stone = v),
+        this.Switch("Crates and barrels", () => this.config.Crates, v => this.config.Crates = v),
+        this.Switch("Forage (cave carrots...)", () => this.config.Forage, v => this.config.Forage = v),
+
+        new SectionRow("Help"),
+        this.Switch("Eat food when low", () => this.config.EatWhenLow, v => this.config.EatWhenLow = v),
+        new SegRow("Eat at", new[] { "25%", "40%", "60%" }, this.config.EatAt <= 25 ? 0 : this.config.EatAt <= 40 ? 1 : 2, i =>
+        {
+            this.config.EatAt = new[] { 25, 40, 60 }[i];
+            this.Save();
+        }),
+        this.Switch("Pause near monsters", () => this.config.PauseNearMonsters, v => this.config.PauseNearMonsters = v),
+        this.Switch("Go down when done", () => this.config.GoDown, v => this.config.GoDown = v)
+    };
+
+    private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
+    {
+        this.panel.Clear();
+        this.pill.Clear();
+        if (!this.CanShow)
+            return;
+
+        var b = e.SpriteBatch;
+        if (this.miner.Running)
+            this.pill.Draw(b, 8, new List<BarItem> { new("Auto Miner: " + this.miner.Status, null) });
+
+        if (this.open && !this.miner.Running)
+        {
+            this.panel.Draw(b, this.Rows());
+            return;
+        }
+        if (this.config.ShowButton)
+        {
+            this.button = this.ButtonArea();
+            Buttons.Draw(b, this.button, Math.Clamp(this.config.ButtonOpacity, 20, 100) / 100f, this.miner.Running);
+        }
+    }
+
+    [EventPriority(EventPriority.High)]
+    private void OnButtonPressed(object? sender, ButtonPressedEventArgs e)
+    {
+        if (!this.CanShow)
+            return;
+
+        if (e.Button == this.config.OpenKey && e.Button != SButton.None)
+        {
+            if (Game1.keyboardDispatcher?.Subscriber != null || Game1.chatBox?.isActive() == true)
+                return;   // typing
+            if (this.miner.Running)
+                this.miner.Stop("Auto Miner stopped.");
+            else
+                this.open = !this.open;
+            return;
+        }
+        if (e.Button != SButton.MouseLeft)
+            return;
+
+        Vector2 at = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
+        var point = new Point((int)at.X, (int)at.Y);
+
+        if (this.config.ShowButton && !(this.open && !this.miner.Running) && this.button.Contains(point))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Game1.playSound("bigSelect");
+            if (this.miner.Running)
+                this.miner.Stop("Auto Miner stopped.");
+            else
+                this.open = !this.open;
+            return;
+        }
+        if (this.open && !this.miner.Running && this.panel.Tap(point))
+        {
+            this.Helper.Input.Suppress(e.Button);
+            Game1.playSound("smallSelect");
+        }
+    }
+
+    private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+    {
+        var gmcm = this.Helper.ModRegistry.GetApi<IGenericModConfigMenuApi>("spacechase0.GenericModConfigMenu");
+        if (gmcm == null)
+            return;
+
+        gmcm.Register(this.ModManifest, () => this.config = new ModConfig(), this.Save);
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowButton, v => this.config.ShowButton = v,
+            () => "Show button on screen", () => "Off = no button; use the key below. On a phone with no keyboard, leave this on.");
+        gmcm.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v,
+            () => "Open key", () => "Opens the panel, or stops the miner while it works. Default N, which the game does not use. None = off.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Ores, v => this.config.Ores = v, () => "Mine ores");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Gems, v => this.config.Gems = v, () => "Mine gems and geodes");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Boulders, v => this.config.Boulders = v, () => "Mine boulders");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Stone, v => this.config.Stone = v, () => "Mine plain stone");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Crates, v => this.config.Crates = v, () => "Break crates and barrels");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Forage, v => this.config.Forage = v, () => "Pick up forage");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.EatWhenLow, v => this.config.EatWhenLow = v, () => "Eat food when low");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.EatAt, v => this.config.EatAt = v, () => "Eat below", min: 10, max: 90, interval: 5, formatValue: v => v + "%");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.PauseNearMonsters, v => this.config.PauseNearMonsters = v, () => "Pause near monsters");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.GoDown, v => this.config.GoDown = v, () => "Go down when done",
+            () => "Takes the ladder or shaft when there is nothing left to mine. Plain stone is mined too, until the ladder shows.");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v, () => "Button: left-right", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v, () => "Button: up-down", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
+    }
+}
