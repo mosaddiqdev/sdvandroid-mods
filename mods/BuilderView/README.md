@@ -1,4 +1,4 @@
-# Builder View 1.2.1
+# Builder View 1.2.2
 
 For planning your farm. Tap the button (a viewfinder over a tile grid) to open one panel on the left. Every choice shows all its options at once; the selected one is the light one. They change only how things look; the real time, season, weather and animals' needs are not changed.
 
@@ -8,7 +8,7 @@ For planning your farm. Tap the button (a viewfinder over a tile grid) to open o
 - **Weather**: Auto, Sun, Rain, Snow, for the place you are in (outdoors).
 
 **View**
-- **Zoom - / + / Fit**: zoom out past the game's limit, as far as your phone's graphics chip allows (the game draws the world into one picture, and the chip has a largest size; the mod reads it, up to 8192). If the chip only allows 4096, you get no more than the game's own zoom. The limit is written in the SMAPI log when you load a save. Fit shows the whole map. The number is the current zoom.
+- **Zoom - / + / Fit**: zoom out past the game's limit. The game draws the world into one picture as big as the screen divided by the zoom, so zooming out needs a bigger picture and more memory. The mod asks your graphics chip for its largest picture size and also uses the setting "Zoom-out picture size" (default 8192, about 120 MB on a wide phone screen; allowed 4096 to 16384). If the game closes by itself after zooming out, lower it. The limit in use is written in the SMAPI log when you load a save ("Zoom out limit"). Fit shows the whole map. The number is the current zoom.
 - **Tile grid**: lines on the map. Every 5th is stronger, every 10th has its x,y number.
 - **Free camera**: the view leaves the player and moves with your finger. Switch it off to go back.
 

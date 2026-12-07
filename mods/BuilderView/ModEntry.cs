@@ -27,6 +27,7 @@ public class ModEntry : Mod
         Look.MinZoom = Math.Clamp(this.config.ZoomOutLimit, 5, 100) / 100f;
         Look.KeepAnimalsInside = this.config.KeepAnimalsInside;
         helper.Events.GameLoop.SaveLoaded += (_, _) => this.Monitor.Log($"Zoom out limit: {Math.Round(ZoomLimit.Floor * 100)}% ({ZoomLimit.Note}).", LogLevel.Info);
+        ZoomLimit.Configure(this.config.MaxWorldPicture);
         Patches.Apply(new Harmony(this.ModManifest.UniqueID), this.Monitor);
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
@@ -97,10 +98,14 @@ public class ModEntry : Mod
         if (Look.Time != TimeLook.Auto && Game1.currentLocation is { IsOutdoors: true })
         {
             // the game's own light, held at one point of the day (its dark-out shades, from the clock code)
+            // The game's own clock code (UpdateGameClock) sets the light like this; at full day it is plain white, and
+            // white means "don't draw lighting". UpdateOther decides whether to draw lighting from that value earlier in
+            // the same tick, so it must be set here too, or Night by day would never be drawn and Day by night stays dark.
             bool rain = Game1.currentLocation.IsRainingHere();
             Game1.outdoorLight = Look.Time == TimeLook.Day
                 ? (rain ? Game1.ambientLight * 0.3f : Game1.ambientLight)
-                : Game1.eveningColor * (rain ? 0.93f : 0.75f);
+                : (rain ? Game1.ambientLight : Game1.eveningColor) * 0.93f;
+            Game1.drawLighting = !Game1.outdoorLight.Equals(Color.White) || !Game1.ambientLight.Equals(Color.White);
         }
 
         if (Look.Clean && !Game1.eventUp && Game1.activeClickableMenu == null)
@@ -111,7 +116,8 @@ public class ModEntry : Mod
             if (Game1.activeClickableMenu != null || Scene.HudHidden)
                 Camera.Stop();
             else
-                Camera.Tick(this.Helper.Input.IsDown(SButton.MouseLeft), this.Helper.Input.GetCursorPosition().ScreenPixels);
+                // once we suppress the press, SMAPI no longer reports it as down, so ask for suppressed too
+                Camera.Tick(this.Helper.Input.IsDown(SButton.MouseLeft) || this.Helper.Input.IsSuppressed(SButton.MouseLeft), this.Helper.Input.GetCursorPosition().ScreenPixels);
         }
     }
 
@@ -350,6 +356,8 @@ public class ModEntry : Mod
             () => "Open key", () => "One key which shows or hides the panel (and brings back the screen after Clean view). Default B, which the game does not use. None = off.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ZoomOutLimit, v => this.config.ZoomOutLimit = v,
             () => "Furthest zoom out", () => "Lower = see more. Your phone's graphics chip sets its own limit, which applies anyway.", min: 5, max: 60, interval: 5, formatValue: v => v + "%");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.MaxWorldPicture, v => this.config.MaxWorldPicture = v,
+            () => "Zoom-out picture size", () => "How big a picture the game may draw when zoomed out. Bigger = zoom out further but uses more memory (8192 is about 120 MB). If the game closes by itself after zooming out, lower this. Restart the game after changing.", min: 4096, max: 16384, interval: 2048);
         gmcm.AddNumberOption(this.ModManifest, () => this.config.GridStrength, v => this.config.GridStrength = v,
             () => "Grid strength", min: 10, max: 100, interval: 10, formatValue: v => v + "%");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.KeepAnimalsInside, v => this.config.KeepAnimalsInside = v,

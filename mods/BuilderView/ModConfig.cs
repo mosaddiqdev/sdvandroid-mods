@@ -15,6 +15,12 @@ public class ModConfig
     /// <summary>How far out you may zoom, in percent (the phone's own limit is about 58% on a wide screen).</summary>
     public int ZoomOutLimit { get; set; } = 20;
 
+    /// <summary>
+    /// The biggest picture, in pixels, the game may draw the world into (screen size divided by zoom). Zooming out further
+    /// needs a bigger picture, which needs more memory: 8192 is a picture of about 120 MB on a wide phone screen.
+    /// </summary>
+    public int MaxWorldPicture { get; set; } = 8192;
+
     public int GridStrength { get; set; } = 40;
 
     /// <summary>Kept between sessions, so animals which were told to stay in stay in.</summary>
