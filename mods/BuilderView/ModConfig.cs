@@ -5,7 +5,8 @@ namespace BuilderView;
 public class ModConfig
 {
     public bool ShowButton { get; set; } = true;
-    public SButton OpenKey { get; set; } = SButton.None;
+    /// <summary>One key which shows or hides the panel. B is not used by the game's own controls (they use A C D E F M S T V W X Y, Tab, Esc, Shift, 0-9, - = and /).</summary>
+    public SButton OpenKey { get; set; } = SButton.B;
     public int ButtonX { get; set; } = 2;      // percent of the screen width
     public int ButtonY { get; set; } = 46;     // percent of the screen height
     public int ButtonSize { get; set; } = 100;

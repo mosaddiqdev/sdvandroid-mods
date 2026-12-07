@@ -1,7 +1,7 @@
 {
   "Name": "Builder View",
   "Author": "You",
-  "Version": "1.2.0",
+  "Version": "1.2.1",
   "Description": "Tools for planning a farm: a tile grid, a free camera, more zoom, a day or night look, a season look, and animals kept in their buildings.",
   "UniqueID": "You.BuilderView",
   "EntryDll": "BuilderView.dll",

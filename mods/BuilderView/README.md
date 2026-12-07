@@ -1,4 +1,4 @@
-# Builder View 1.2.0
+# Builder View 1.2.1
 
 For planning your farm. Tap the button (a viewfinder over a tile grid) to open one panel on the left. Every choice shows all its options at once; the selected one is the light one. They change only how things look; the real time, season, weather and animals' needs are not changed.
 
@@ -14,6 +14,8 @@ For planning your farm. Tap the button (a viewfinder over a tile grid) to open o
 
 **Animals**
 - **Keep animals inside**: sends every animal which is outside back into its barn or coop, and keeps them there until you switch it off (remembered between sessions). They do not go out to eat grass meanwhile.
+
+**Button and key**: the button can be turned off in the settings (GMCM); then one key opens and closes the panel. The default key is B, which the game does not use (it uses A C D E F M S T V W X Y, Tab, Esc, Shift, 0-9, - = and /). You can change it. The key is ignored while you type in chat or a text box, and it also brings the screen back after Clean view.
 
 **Clean view** hides the game's buttons and this panel for a screenshot. Tap the top-left corner to bring them back.
 

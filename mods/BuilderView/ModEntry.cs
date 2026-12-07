@@ -278,6 +278,11 @@ public class ModEntry : Mod
         if (!this.CanShow)
             return;
 
+        if (Look.Clean && e.Button == this.config.OpenKey && this.config.OpenKey != SButton.None)
+        {
+            this.SetClean(false);   // the same key brings everything back
+            return;
+        }
         if (Look.Clean && e.Button == SButton.MouseLeft)
         {
             Vector2 c = Utility.ModifyCoordinatesForUIScale(e.Cursor.ScreenPixels);
@@ -295,6 +300,9 @@ public class ModEntry : Mod
         }
         if (e.Button == this.config.OpenKey && e.Button != SButton.None)
         {
+            if (Game1.keyboardDispatcher?.Subscriber != null || Game1.chatBox?.isActive() == true)
+                return;   // typing in a text box or in chat
+
             this.open = !this.open;
             return;
         }
@@ -337,9 +345,9 @@ public class ModEntry : Mod
             Look.KeepAnimalsInside = this.config.KeepAnimalsInside;
         });
         gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowButton, v => this.config.ShowButton = v,
-            () => "Button", () => "A small plank button on the game screen. Tap it to show or hide the builder bar.");
+            () => "Show button on screen", () => "Off = no button on the game screen; use the key below to open the panel. On a phone with no keyboard, leave this on.");
         gmcm.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v,
-            () => "Open key", () => "A key which shows or hides the bar. None = off.");
+            () => "Open key", () => "One key which shows or hides the panel (and brings back the screen after Clean view). Default B, which the game does not use. None = off.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ZoomOutLimit, v => this.config.ZoomOutLimit = v,
             () => "Furthest zoom out", () => "Lower = see more. Your phone's graphics chip sets its own limit, which applies anyway.", min: 5, max: 60, interval: 5, formatValue: v => v + "%");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.GridStrength, v => this.config.GridStrength = v,
