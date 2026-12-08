@@ -64,10 +64,13 @@ internal class Miner
 
     private readonly Func<ModConfig> config;
     private readonly Action<string> say;
+    private readonly Action<string> log;
 
     private Job? job;
     private bool swinging, sawUsing, holding, fighting, mineMode;
-    private int cooldown, stuck, now, noEat, frozen;
+    private int cooldown, stuck, now, noEat, frozen, swingTick, fightAttempt;
+    private bool fightPending;
+    private Vector2 animPrev;
     private Vector2 lastPos;
     private string? lastLocation;
     private int previousTool = -1;
@@ -82,10 +85,11 @@ internal class Miner
     /// <summary>What the pill on screen says.</summary>
     public string Status { get; private set; } = "";
 
-    public Miner(Func<ModConfig> config, Action<string> say)
+    public Miner(Func<ModConfig> config, Action<string> say, Action<string> log)
     {
         this.config = config;
         this.say = say;
+        this.log = log;
     }
 
     private ModConfig Cfg => this.config();
@@ -155,6 +159,19 @@ internal class Miner
         }
     }
 
+    /// <summary>The game walks the farmer along the path but, on a phone, leaves the idle sprite showing. When the farmer is really
+    /// moving on its own path, play the walk animation for that direction (the same call the game makes for the joystick).</summary>
+    private void KeepWalking(Farmer player)
+    {
+        Vector2 delta = player.Position - this.animPrev;
+        this.animPrev = player.Position;
+        if (player.controller == null || player.UsingTool || player.isEating || player.FarmerSprite.PauseForSingleAnimation || delta.LengthSquared() < 0.04f)
+            return;
+        int dir = Math.Abs(delta.X) > Math.Abs(delta.Y) ? (delta.X > 0 ? 1 : 3) : (delta.Y > 0 ? 2 : 0);
+        player.faceDirection(dir);
+        player.FarmerSprite.animate(new[] { 16, 8, 0, 24 }[dir], Game1.currentGameTime);
+    }
+
     private void Settle(Farmer player)
     {
         try
@@ -206,6 +223,8 @@ internal class Miner
             this.lastLocation = key;
         }
 
+        this.KeepWalking(player);
+
         // 1. safety
         if (this.Cfg.StopAtTime && Game1.timeOfDay >= this.Cfg.StopTime)
         {
@@ -221,6 +240,11 @@ internal class Miner
         // a swing or a meal in progress
         if (player.isEating || player.UsingTool)
         {
+            if (player.UsingTool && this.fightPending)
+            {
+                this.fightPending = false;   // the swing started
+                this.fightAttempt = 0;
+            }
             if (!this.fighting)
             {
                 this.sawUsing |= player.UsingTool;
@@ -229,6 +253,15 @@ internal class Miner
             return;
         }
         this.fighting = false;
+
+        // give a swing a few ticks to start before judging it (some start on the game's next update)
+        if ((this.swinging && !this.sawUsing || this.fightPending) && this.now - this.swingTick < 4)
+            return;
+        if (this.fightPending)
+        {
+            this.fightPending = false;
+            this.fightAttempt++;   // it did not start; the next swing tries another way
+        }
         if (this.swinging)
         {
             this.swinging = false;
@@ -377,18 +410,30 @@ internal class Miner
         player.CurrentToolIndex = player.Items.IndexOf(tool);
         player.faceDirection(dir);
         j.Hp = Hp(mine, j);
-        this.Swing(player, tool, j.Tile);
+        this.Swing(player, tool, new Vector2(j.Tile.X * 64 + 32, j.Tile.Y * 64 + 32), j.NoStart);
         j.Swings++;
         this.swinging = true;
         this.sawUsing = false;
     }
 
-    /// <summary>A sword goes through its own leftClick (as a tap does); a pickaxe or an axe through BeginUsingTool with lastClick.</summary>
-    private void Swing(Farmer player, Item tool, Point tile)
+    /// <summary>A pickaxe, axe or watering can start with BeginUsingTool. A sword is not a tool in that sense: the game starts it
+    /// with leftClick (the game's own FireTool does this too). Which of these starts it on a phone is not known for sure, so on
+    /// each failed start the next way is tried, and the one that works is written to the SMAPI log.</summary>
+    private void Swing(Farmer player, Item tool, Vector2 at, int attempt)
     {
-        player.lastClick = new Vector2(tile.X * 64 + 32, tile.Y * 64 + 32);
+        player.lastClick = at;
+        this.swingTick = this.now;
         if (tool is MeleeWeapon weapon)
-            weapon.leftClick(player);
+        {
+            int way = attempt % 3;
+            this.log($"Swing {weapon.Name}: way {way} ({new[] { "leftClick", "FireTool", "BeginUsingTool" }[way]})");
+            switch (way)
+            {
+                case 0: weapon.leftClick(player); break;
+                case 1: player.FireTool(); break;
+                default: player.BeginUsingTool(); break;
+            }
+        }
         else
             player.BeginUsingTool();
     }
@@ -527,12 +572,9 @@ internal class Miner
             player.CurrentToolIndex = player.Items.IndexOf(tool);
             player.faceDirection(FaceTo(me, at));
             this.Status = "Fighting";
-            player.lastClick = at;
-            if (tool is MeleeWeapon sword)
-                sword.leftClick(player);
-            else
-                player.BeginUsingTool();
+            this.Swing(player, tool, at, this.fightAttempt);
             this.fighting = true;
+            this.fightPending = true;
             return true;
         }
         if (ignored || spent > GiveUpFight)

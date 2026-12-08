@@ -24,7 +24,8 @@ public class ModEntry : Mod
     public override void Entry(IModHelper helper)
     {
         this.config = helper.ReadConfig<ModConfig>();
-        this.miner = new Miner(() => this.config, text => Game1.addHUDMessage(new HUDMessage(text) { noIcon = true }));
+        this.miner = new Miner(() => this.config, text => Game1.addHUDMessage(new HUDMessage(text) { noIcon = true }),
+            text => this.Monitor.Log(text, LogLevel.Debug));
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         helper.Events.GameLoop.UpdateTicked += (_, _) => this.miner.Tick();
