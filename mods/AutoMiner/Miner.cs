@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using StardewValley;
 using StardewValley.Locations;
+using StardewValley.Mobile;
 using StardewValley.Monsters;
 using StardewValley.Objects;
 using StardewValley.Pathfinding;
@@ -32,6 +33,7 @@ internal class Job
     public int NoProgress;
     public int NoStart;
     public int Replans;
+    public int TapTries;
     public float Hp;
     public string Label = "";
 }
@@ -70,7 +72,6 @@ internal class Miner
     private bool swinging, sawUsing, holding, fighting, mineMode;
     private int cooldown, stuck, now, noEat, frozen, swingTick, fightAttempt;
     private bool fightPending;
-    private Vector2 animPrev;
     private Vector2 lastPos;
     private string? lastLocation;
     private int previousTool = -1;
@@ -119,7 +120,7 @@ internal class Miner
         this.Reset();
         try
         {
-            Game1.player.controller = null;
+            this.StopWalking(Game1.player);
             Game1.player.Halt();
             if (this.previousTool >= 0 && this.previousTool < Game1.player.Items.Count)
                 Game1.player.CurrentToolIndex = this.previousTool;
@@ -159,24 +160,53 @@ internal class Miner
         }
     }
 
-    /// <summary>The game walks the farmer along the path but, on a phone, leaves the idle sprite showing. When the farmer is really
-    /// moving on its own path, play the walk animation for that direction (the same call the game makes for the joystick).</summary>
-    private void KeepWalking(Farmer player)
+    // ---- walking: the game's own tap-to-move ------------------------------------------------------------------------
+
+    private TapToMove? Tap => Game1.currentLocation?.tapToMove;
+
+    private bool TapBusy => this.Tap?.Moving == true;
+
+    /// <summary>Walks to a tile the way a tap does: the game finds the path and drives the farmer as if the joystick were held, so the
+    /// walk animation, speed and collisions are the game's own. Returns false if the game did not start a walk.</summary>
+    private bool TapTo(Point tile)
     {
-        Vector2 delta = player.Position - this.animPrev;
-        this.animPrev = player.Position;
-        if (player.controller == null || player.UsingTool || player.isEating || player.FarmerSprite.PauseForSingleAnimation || delta.LengthSquared() < 0.04f)
-            return;
-        int dir = Math.Abs(delta.X) > Math.Abs(delta.Y) ? (delta.X > 0 ? 1 : 3) : (delta.Y > 0 ? 2 : 0);
-        player.faceDirection(dir);
-        player.FarmerSprite.animate(new[] { 16, 8, 0, 24 }[dir], Game1.currentGameTime);
+        TapToMove? tap = this.Tap;
+        if (tap == null)
+            return false;
+        try
+        {
+            int vx = Game1.viewport.X, vy = Game1.viewport.Y;
+            int mx = tile.X * 64 + 32 - vx, my = tile.Y * 64 + 32 - vy;
+            tap.Reset(true);
+            tap.OnTap(mx, my, vx, vy, 0);
+            tap.OnTapRelease(mx, my, vx, vy);
+            return tap.Moving;
+        }
+        catch (Exception ex)
+        {
+            this.log("Tap to move failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    private void StopWalking(Farmer player)
+    {
+        player.controller = null;
+        try
+        {
+            this.Tap?.Reset(true);
+        }
+        catch
+        {
+            // nothing to stop
+        }
     }
 
     private void Settle(Farmer player)
     {
         try
         {
-            player.controller = null;
+            this.StopWalking(player);
             player.completelyStopAnimatingOrDoingAction();
             player.forceCanMove();
         }
@@ -222,8 +252,6 @@ internal class Miner
             this.Reset();
             this.lastLocation = key;
         }
-
-        this.KeepWalking(player);
 
         // 1. safety
         if (this.Cfg.StopAtTime && Game1.timeOfDay >= this.Cfg.StopTime)
@@ -311,14 +339,14 @@ internal class Miner
             return;
 
         // walking: just watch that we are not stuck
-        if (player.controller != null)
+        if (player.controller != null || this.TapBusy)
         {
             this.stuck = Vector2.DistanceSquared(player.Position, this.lastPos) < 0.25f ? this.stuck + 1 : 0;
             this.lastPos = player.Position;
             if (this.stuck > 120)
             {
                 this.GiveUpJob();
-                player.controller = null;
+                this.StopWalking(player);
             }
             return;
         }
@@ -355,7 +383,16 @@ internal class Miner
 
         if (player.TilePoint != j.Stand)
         {
-            // walk (or walk again, if the path was lost on the way)
+            // walk the way a tap does; if the game will not start a walk (a joystick-only control setting), use our own path
+            if (j.TapTries < 3)
+            {
+                j.TapTries++;
+                if (this.TapTo(j.Stand))
+                {
+                    this.lastPos = player.Position;
+                    return;
+                }
+            }
             if (j.Path == null || j.Path.Count == 0)
             {
                 Stack<Point>? path = this.FindPath(mine, player.TilePoint, j.Stand);
@@ -585,16 +622,11 @@ internal class Miner
         if (!flyer)
         {
             this.Status = "Fighting";
-            if (player.controller == null || this.now - this.lastRepath > 20)
+            if (!this.TapBusy || this.now - this.lastRepath > 20)
             {
-                Point from = player.TilePoint, to = new((int)(at.X / 64), (int)(at.Y / 64));
-                Stack<Point>? path = this.FindPath(mine, from, to, 400);
                 this.lastRepath = this.now;
-                if (path != null && path.Count > 0)
-                {
-                    player.controller = new PathFindController(path, mine, player, to);
+                if (this.TapTo(new Point((int)(at.X / 64), (int)(at.Y / 64))))
                     return true;
-                }
             }
             else
                 return true;
@@ -616,10 +648,10 @@ internal class Miner
 
     private void StandStill(Farmer player)
     {
-        if (this.holding && player.controller == null)
+        if (this.holding && player.controller == null && !this.TapBusy)
             return;
         this.holding = true;
-        player.controller = null;
+        this.StopWalking(player);
         player.Halt();
         if (this.job != null)
             this.job.Path = null;
@@ -1037,7 +1069,7 @@ internal class Miner
         if (food == null)
             return false;
 
-        p.controller = null;
+        this.StopWalking(p);
         this.holding = false;
         if (this.job != null)
             this.job.Path = null;
