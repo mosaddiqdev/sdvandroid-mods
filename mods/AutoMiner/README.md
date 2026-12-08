@@ -1,4 +1,4 @@
-# Auto Miner
+# Deep Delver
 
 In the mines, tapping every rock and walking to it again and again is tiring on a phone. Tap one button and the farmer does the rounds.
 
