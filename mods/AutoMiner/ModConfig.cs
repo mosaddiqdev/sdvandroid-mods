@@ -24,7 +24,12 @@ internal class ModConfig
 
     // help
     public bool EatWhenLow { get; set; } = true;
-    public int EatAt { get; set; } = 40;
+    /// <summary>Eat when health or energy falls to this percent: 1, 5 or 25.</summary>
+    public int EatAt { get; set; } = 25;
+
+    /// <summary>Stop by itself at this time (game clock, 2500 = 1 AM). The farmer passes out at 2600.</summary>
+    public bool StopAtTime { get; set; } = true;
+    public int StopTime { get; set; } = 2500;
     /// <summary>On: hit monsters which come close. Off: stand still until the player has dealt with them.</summary>
     public bool FightMonsters { get; set; } = true;
     public bool GoDown { get; set; }

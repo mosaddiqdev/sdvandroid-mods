@@ -51,7 +51,6 @@ internal class Job
 /// </summary>
 internal class Miner
 {
-    private const int LateHour = 2500;      // 1 AM: stop before the farmer passes out at 2 AM
     private const int MaxSwings = 40;
     private const int MaxReplans = 8;
     private const int PathLimit = 4000;
@@ -184,9 +183,9 @@ internal class Miner
         }
 
         // 1. safety
-        if (Game1.timeOfDay >= LateHour)
+        if (this.Cfg.StopAtTime && Game1.timeOfDay >= this.Cfg.StopTime)
         {
-            this.Stop("It is very late. Auto Miner stopped so you do not pass out.");
+            this.Stop("It is time to stop. Auto Miner stopped.");
             return;
         }
         if (player.freeSpotsInInventory() <= 0)
@@ -232,12 +231,7 @@ internal class Miner
                 }
             }
         }
-        if (player.Stamina < 4f && !this.Cfg.EatWhenLow)
-        {
-            this.Stop("Out of energy. Auto Miner stopped.");
-            return;
-        }
-        if (player.Stamina < 1f)
+        if (player.Stamina < (this.Cfg.EatWhenLow ? 1f : 4f))
         {
             this.Stop("Out of energy. Auto Miner stopped.");
             return;
@@ -858,8 +852,11 @@ internal class Miner
     private bool NeedsFood()
     {
         Farmer p = Game1.player;
-        float line = this.Cfg.EatAt / 100f;
-        return p.health < p.maxHealth * line || p.Stamina < p.MaxStamina * line;
+        int pct = this.Cfg.EatAt <= 1 ? 1 : this.Cfg.EatAt <= 5 ? 5 : 25;
+        // Energy is eaten back before it reaches 0, because at 0 the farmer is exhausted. A swing can cost a couple of points, so
+        // the line is never lower than 3.
+        float stamina = Math.Max(3f, p.MaxStamina * pct / 100f);
+        return p.health <= Math.Max(1f, p.maxHealth * pct / 100f) || p.Stamina <= stamina;
     }
 
     private static bool IsFood(Item? item) =>
