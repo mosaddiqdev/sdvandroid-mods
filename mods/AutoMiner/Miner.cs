@@ -67,7 +67,7 @@ internal class Miner
 
     private Job? job;
     private bool swinging, sawUsing, holding, fighting, mineMode;
-    private int cooldown, stuck, now, noEat;
+    private int cooldown, stuck, now, noEat, frozen;
     private Vector2 lastPos;
     private string? lastLocation;
     private int previousTool = -1;
@@ -146,7 +146,27 @@ internal class Miner
         if (this.Running && !this.mineMode)
             this.Stop("You left the area. Auto Miner stopped.");
         else
+        {
+            // a level change in the middle of a walk or a swing can leave the farmer in a half state (frozen sprite, no walk
+            // animation, still "using a tool"); clear it, and wait a moment for the new level to settle
             this.Reset();
+            this.Settle(Game1.player);
+            this.cooldown = 45;
+        }
+    }
+
+    private void Settle(Farmer player)
+    {
+        try
+        {
+            player.controller = null;
+            player.completelyStopAnimatingOrDoingAction();
+            player.forceCanMove();
+        }
+        catch
+        {
+            // the farmer is mid-warp; the next tick tries again
+        }
     }
 
     // ---- every tick -----------------------------------------------------------------------------------------------
@@ -216,6 +236,18 @@ internal class Miner
         }
         if (player.freezePause > 0)
             return;
+
+        // not moving, not swinging, not eating, yet the game says the farmer cannot move: that is the frozen sprite. Free it.
+        if (!player.CanMove && !player.UsingTool && !player.isEating && !player.FarmerSprite.PauseForSingleAnimation)
+        {
+            if (++this.frozen > 20)
+            {
+                this.frozen = 0;
+                this.Settle(player);
+            }
+            return;
+        }
+        this.frozen = 0;
 
         // 2. eat
         if (this.Cfg.EatWhenLow && this.NeedsFood())
