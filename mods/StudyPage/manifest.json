@@ -1,0 +1,12 @@
+{
+  "Name": "Study Page",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "A key opens one full screen page showing the text of study.md. Replace that file with your own notes.",
+  "UniqueID": "You.StudyPage",
+  "EntryDll": "StudyPage.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

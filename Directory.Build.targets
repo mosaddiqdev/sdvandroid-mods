@@ -4,6 +4,6 @@
     <PropertyGroup>
       <ModOutput>$(MSBuildThisFileDirectory)dist\$(AssemblyName)</ModOutput>
     </PropertyGroup>
-    <Copy SourceFiles="$(TargetPath);manifest.json" DestinationFolder="$(ModOutput)" />
+    <Copy SourceFiles="$(TargetPath);manifest.json;@(ModExtra)" DestinationFolder="$(ModOutput)" />
   </Target>
 </Project>
