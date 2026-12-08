@@ -15,7 +15,7 @@ using SObject = StardewValley.Object;
 
 namespace AutoMiner;
 
-internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Supply, Twig, Forage, Weeds, Tree, Wood, Crop, Refill }
+internal enum Kind { Ore, Gem, Boulder, Stone, Rock, Crate, Supply, Twig, Forage, Weeds, Tree, Wood, Crop, Refill }
 
 /// <summary>One thing on the floor: an object, or a boulder which covers several tiles.</summary>
 internal record Thing(Kind Kind, Point Tile, ResourceClump? Clump, Point[] Footprint);
@@ -62,6 +62,8 @@ internal class Miner
     private const int GiveUpFight = 1500;   // 25 seconds on one monster, then ignore it
 
     private static readonly HashSet<string> OreIds = new() { "751", "290", "764", "765", "95" };
+    // the game's breakStone always gives (O)390 Stone for these ids; every other plain rock drops by chance
+    private static readonly HashSet<string> StoneIds = new() { "668", "670", "845", "846", "847" };
     private static readonly HashSet<string> GemIds = new() { "2", "4", "6", "8", "10", "12", "14", "44", "46", "75", "76", "77", "819", "843", "844" };
 
     private readonly Func<ModConfig> config;
@@ -621,6 +623,12 @@ internal class Miner
         bool flyer = target.isGlider.Value;
         if (!flyer)
         {
+            // walled in by rocks: no way to it, so leave it and keep breaking stones
+            if (spent % 30 == 1 && this.FindPath(mine, player.TilePoint, new Point((int)(at.X / 64), (int)(at.Y / 64)), 60) == null)
+            {
+                this.ignoreUntil[target] = this.now + 300;
+                return false;
+            }
             this.Status = "Fighting";
             if (!this.TapBusy || this.now - this.lastRepath > 20)
             {
@@ -692,6 +700,7 @@ internal class Miner
         Kind.Gem => this.Cfg.Gems,
         Kind.Boulder => this.Cfg.Boulders,
         Kind.Stone => this.Cfg.Stone || (this.Cfg.GoDown && !ladderKnown),   // stones hide the way down
+        Kind.Rock => this.Cfg.GoDown && !ladderKnown,
         Kind.Crate or Kind.Supply => this.Cfg.Crates,
         Kind.Forage => this.Cfg.Forage,
         Kind.Tree => this.Cfg.Trees,
@@ -715,7 +724,7 @@ internal class Miner
     private int Cost(Thing t) => t.Kind switch
     {
         Kind.Weeds or Kind.Twig => 3,
-        Kind.Stone => 4,
+        Kind.Stone or Kind.Rock => 4,
         Kind.Ore or Kind.Gem or Kind.Forage => 5,
         Kind.Tree or Kind.Wood => 12,
         Kind.Crate or Kind.Supply => this.Cfg.Crates ? 6 : 12,   // not the crates the player switched off, unless they block
@@ -738,7 +747,7 @@ internal class Miner
                 return Kind.Ore;
             if (GemIds.Contains(o.ItemId))
                 return Kind.Gem;
-            return Kind.Stone;
+            return StoneIds.Contains(o.ItemId) ? Kind.Stone : Kind.Rock;
         }
         if (o.IsSpawnedObject && o.isForage())
             return Kind.Forage;
@@ -1149,7 +1158,7 @@ internal class Miner
         Kind.Ore => "ore",
         Kind.Gem => "a gem stone",
         Kind.Boulder => "a boulder",
-        Kind.Stone => "stone",
+        Kind.Stone or Kind.Rock => "stone",
         Kind.Crate or Kind.Supply => "a crate",
         Kind.Forage => "forage",
         Kind.Weeds => "weeds",
