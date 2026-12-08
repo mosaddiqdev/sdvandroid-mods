@@ -15,7 +15,7 @@ using SObject = StardewValley.Object;
 
 namespace AutoMiner;
 
-internal enum Kind { Ore, Gem, Boulder, Stone, Rock, Crate, Supply, Twig, Forage, Weeds, Tree, Wood, Crop, Refill }
+internal enum Kind { Ore, Gem, Boulder, Stone, Rock, Crate, Supply, Loot, Twig, Forage, Weeds, Tree, Wood, Crop, Refill }
 
 /// <summary>One thing on the floor: an object, or a boulder which covers several tiles.</summary>
 internal record Thing(Kind Kind, Point Tile, ResourceClump? Clump, Point[] Footprint);
@@ -80,6 +80,7 @@ internal class Miner
     private readonly HashSet<Point> skip = new();
     private readonly Dictionary<Monster, int> fightTicks = new();
     private readonly Dictionary<Monster, int> ignoreUntil = new();
+    private int fallWait;
     private readonly Dictionary<Monster, int> waited = new();
     private int lastRepath;
 
@@ -363,6 +364,16 @@ internal class Miner
         // 4 and 5. the job in hand, or a new one
         if (this.job == null)
         {
+            // a felled tree drops its wood only when it has finished falling, about 4 tiles to the side: wait for it, then fetch it
+            if (TreeFalling(mine))
+            {
+                this.Status = "Waiting for the tree to fall";
+                this.fallWait++;
+                if (this.fallWait < 600)
+                    return;
+            }
+            else
+                this.fallWait = 0;
             this.job = this.Plan(mine);
             if (this.job == null)
             {
@@ -440,6 +451,17 @@ internal class Miner
             return;
         }
 
+        if (j.Kind == Kind.Loot)
+        {
+            // standing next to it: the game pulls it in by itself. Wait a moment; if it is still there, leave it.
+            if (++j.NoStart > 60)
+            {
+                this.skip.Add(j.Tile);
+                this.job = null;
+            }
+            return;
+        }
+
         Item? tool = this.ToolFor(j.Kind);
         if (tool == null)
         {
@@ -506,8 +528,32 @@ internal class Miner
         this.job = null;
     }
 
+    private static bool TreeFalling(GameLocation mine)
+    {
+        foreach (var pair in mine.terrainFeatures.Pairs)
+            if (pair.Value is Tree t && t.falling.Value)
+                return true;
+        return false;
+    }
+
+    /// <summary>Items lying on the ground (wood from a felled tree, drops of monsters and so on): their tile, if the chunk is on the map.</summary>
+    private static IEnumerable<Point> LootTiles(GameLocation mine)
+    {
+        foreach (Debris d in mine.debris)
+        {
+            if (d.item == null && string.IsNullOrEmpty(d.itemId.Value))
+                continue;
+            if (d.Chunks.Count == 0)
+                continue;
+            Vector2 p = d.Chunks[0].position.Value;
+            yield return new Point((int)(p.X / 64), (int)(p.Y / 64));
+        }
+    }
+
     private bool StillThere(GameLocation mine, Job j)
     {
+        if (j.Kind == Kind.Loot)
+            return LootTiles(mine).Any(t => Math.Abs(t.X - j.Tile.X) <= 1 && Math.Abs(t.Y - j.Tile.Y) <= 1);
         if (j.Clump != null)
             return mine.resourceClumps.Contains(j.Clump);
         Vector2 at = new(j.Tile.X, j.Tile.Y);
@@ -703,6 +749,7 @@ internal class Miner
         Kind.Rock => this.Cfg.GoDown && !ladderKnown,
         Kind.Crate or Kind.Supply => this.Cfg.Crates,
         Kind.Forage => this.Cfg.Forage,
+        Kind.Loot => true,
         Kind.Tree => this.Cfg.Trees,
         Kind.Wood => this.Cfg.Stumps,
         Kind.Crop or Kind.Refill => true,
@@ -712,7 +759,7 @@ internal class Miner
     /// <summary>A small push in the order: forage and ore first, then gems, crates, boulders, plain stone.</summary>
     private static int Bias(Kind kind) => kind switch
     {
-        Kind.Forage or Kind.Ore or Kind.Crop or Kind.Refill => 0,
+        Kind.Loot or Kind.Forage or Kind.Ore or Kind.Crop or Kind.Refill => 0,
         Kind.Tree or Kind.Wood => 2,
         Kind.Gem => 1,
         Kind.Crate or Kind.Supply => 3,
@@ -826,6 +873,9 @@ internal class Miner
 
         // crops which are dry; with an empty can, the water to refill it
         var extra = new List<Thing>();
+        foreach (Point lt in LootTiles(mine).Distinct())
+            if (!this.skip.Contains(lt) && InMap(lt, w, h))
+                extra.Add(new Thing(Kind.Loot, lt, null, new[] { lt }));
         if (this.Cfg.Water && this.ToolOf<WateringCan>() is WateringCan can)
         {
             var dry = new List<Point>();
@@ -1147,6 +1197,7 @@ internal class Miner
         Kind.Crop => "Watering crops",
         Kind.Refill => "Refilling the can",
         Kind.Forage => "Picking up forage",
+        Kind.Loot => "Picking up items",
         _ => "Mining " + Name(kind)
     };
 
@@ -1161,6 +1212,7 @@ internal class Miner
         Kind.Stone or Kind.Rock => "stone",
         Kind.Crate or Kind.Supply => "a crate",
         Kind.Forage => "forage",
+        Kind.Loot => "items",
         Kind.Weeds => "weeds",
         _ => "something"
     };
