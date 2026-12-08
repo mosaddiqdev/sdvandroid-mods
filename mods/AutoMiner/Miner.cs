@@ -81,6 +81,7 @@ internal class Miner
     private readonly Dictionary<Monster, int> fightTicks = new();
     private readonly Dictionary<Monster, int> ignoreUntil = new();
     private int fallWait;
+    private string hint = "";
     private readonly Dictionary<Monster, int> waited = new();
     private int lastRepath;
 
@@ -382,7 +383,7 @@ internal class Miner
             if (this.job == null)
             {
                 this.cooldown = 30;
-                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down. The spell is broken." : "Nothing left to do here. The spell is broken.");
+                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down. The spell is broken." : "Nothing left to do here." + this.hint + " The spell is broken.");
                 return;
             }
         }
@@ -758,7 +759,7 @@ internal class Miner
         Kind.Forage => this.Cfg.Forage,
         Kind.Loot => true,
         Kind.Tree => this.Cfg.Trees,
-        Kind.Wood => this.Cfg.Stumps,
+        Kind.Wood or Kind.Twig => this.Cfg.Stumps,   // twigs are the loose branches (and the logs) lying around
         Kind.Crop or Kind.Refill => true,
         _ => false
     };
@@ -826,7 +827,7 @@ internal class Miner
             if (this.skip.Contains(tile) || pair.Value == null)
                 continue;
             Kind? kind = Classify(pair.Value);
-            if (kind == null || (kind == Kind.Twig && !haveAxe))
+            if (kind == null || (kind is Kind.Twig && !haveAxe))
                 continue;
             things[tile] = new Thing(kind.Value, tile, null, new[] { tile });
         }
@@ -859,6 +860,23 @@ internal class Miner
         }
 
         // trees: grown ones (not tapped, not mystic) and stumps. Young trees, fruit trees and the Town's trees are left alone.
+        this.hint = "";
+        int treesSeen = 0, stumpsSeen = 0;
+        foreach (var pair in mine.terrainFeatures.Pairs)
+        {
+            if (pair.Value is Tree seen && seen.health.Value > -99)
+            {
+                if (seen.stump.Value) stumpsSeen++;
+                else if (seen.growthStage.Value >= 5 && seen.treeType.Value != "8") treesSeen++;
+            }
+        }
+        if (!haveAxe && (treesSeen > 0 || stumpsSeen > 0))
+            this.hint = " There are trees here but no axe in your toolbar.";
+        else if (!this.Cfg.Trees && treesSeen > 0)
+            this.hint = $" {treesSeen} trees here: turn on Chop trees.";
+        else if (mine is Town && treesSeen > 0)
+            this.hint = " Trees in town are left alone.";
+        this.log($"Plan: {treesSeen} grown trees, {stumpsSeen} stumps; Chop trees {(this.Cfg.Trees ? "on" : "off")}, Stumps {(this.Cfg.Stumps ? "on" : "off")}, axe {(haveAxe ? "yes" : "no")}");
         if ((this.Cfg.Trees || this.Cfg.Stumps) && haveAxe && mine is not Town)
         {
             foreach (var pair in mine.terrainFeatures.Pairs)
@@ -946,7 +964,7 @@ internal class Miner
         int tried = 0;
         foreach (var o in options.OrderBy(o => o.Cost))
         {
-            if (++tried > 6)
+            if (++tried > 16)
                 break;   // each try is a real path search; a few are enough
             Stack<Point>? path = o.Stand == me ? new Stack<Point>() : this.FindPath(mine, me, o.Stand);
             if (path == null)
