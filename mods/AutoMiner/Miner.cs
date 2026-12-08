@@ -111,7 +111,7 @@ internal class Miner
         this.Reset();
         this.previousTool = Game1.player.CurrentToolIndex;
         this.Running = true;
-        this.Status = "Starting";
+        this.Status = "The spell begins";
     }
 
     public void Stop(string? why = null)
@@ -152,7 +152,7 @@ internal class Miner
     public void OnWarped()
     {
         if (this.Running && !this.mineMode)
-            this.Stop("You left the area. Deep Delver stopped.");
+            this.Stop("You left the area. The spell is broken.");
         else
         {
             // a level change in the middle of a walk or a swing can leave the farmer in a half state (frozen sprite, no walk
@@ -233,7 +233,7 @@ internal class Miner
         GameLocation? here = Game1.currentLocation;
         if (here == null || (this.mineMode && here is not MineShaft))
         {
-            this.Stop("Left the mine. Deep Delver stopped.");
+            this.Stop("You left the mine. The spell is broken.");
             return;
         }
         GameLocation mine = here;
@@ -249,7 +249,7 @@ internal class Miner
         // a touch on the joystick or a button means the player wants control back
         if (Game1.virtualJoypad?.TouchingJoystickOrButton == true)
         {
-            this.Stop("You took control. Deep Delver stopped.");
+            this.Stop("You took control. The spell is broken.");
             return;
         }
 
@@ -263,12 +263,12 @@ internal class Miner
         // 1. safety
         if (this.Cfg.StopAtTime && Game1.timeOfDay >= this.Cfg.StopTime)
         {
-            this.Stop("It is time to stop. Deep Delver stopped.");
+            this.Stop("It is late. The spell is broken.");
             return;
         }
         if (player.freeSpotsInInventory() <= 0)
         {
-            this.Stop("Your backpack is full. Deep Delver stopped.");
+            this.Stop("Your backpack is full. The spell is broken.");
             return;
         }
 
@@ -330,14 +330,14 @@ internal class Miner
                 this.noEat = this.now + 120;   // nothing to eat just now; look again in two seconds
                 if (!this.HasFood())
                 {
-                    this.Stop("Low on health or energy and there is no food. Deep Delver stopped.");
+                    this.Stop("Low on health or energy and no food. The spell is broken.");
                     return;
                 }
             }
         }
         if (player.Stamina < (this.Cfg.EatWhenLow ? 1f : 4f))
         {
-            this.Stop("Out of energy. Deep Delver stopped.");
+            this.Stop("Out of energy. The spell is broken.");
             return;
         }
 
@@ -382,7 +382,7 @@ internal class Miner
             if (this.job == null)
             {
                 this.cooldown = 30;
-                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down. Deep Delver stopped." : "Nothing left to do here. Deep Delver stopped.");
+                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down. The spell is broken." : "Nothing left to do here. The spell is broken.");
                 return;
             }
         }

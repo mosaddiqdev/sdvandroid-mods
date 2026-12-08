@@ -67,8 +67,8 @@ public class ModEntry : Mod
     {
         var rows = new List<Row>
         {
-            new TitleRow("Deep Delver", () => this.open = false),
-            new ButtonRow(this.miner.Running ? "Stop" : "Start", () =>
+            new TitleRow("Spellbound", () => this.open = false),
+            new ButtonRow(this.miner.Running ? "Break the spell" : "Cast the spell", () =>
             {
                 if (this.miner.Running)
                     this.miner.Stop();
@@ -125,7 +125,7 @@ public class ModEntry : Mod
 
         var b = e.SpriteBatch;
         if (this.miner.Running)
-            this.pill.Draw(b, 8, new List<BarItem> { new("Deep Delver: " + this.miner.Status, null) });
+            this.pill.Draw(b, 8, new List<BarItem> { new("Spellbound: " + this.miner.Status, null) });
 
         if (this.open && !this.miner.Running)
         {
@@ -150,7 +150,7 @@ public class ModEntry : Mod
             if (Game1.keyboardDispatcher?.Subscriber != null || Game1.chatBox?.isActive() == true)
                 return;   // typing
             if (this.miner.Running)
-                this.miner.Stop("Deep Delver stopped.");
+                this.miner.Stop("The spell is broken.");
             else
                 this.open = !this.open;
             return;
@@ -163,7 +163,7 @@ public class ModEntry : Mod
         if (this.miner.Running && !(this.config.ShowButton && this.button.Contains(new Point((int)tap.X, (int)tap.Y))))
         {
             this.Helper.Input.Suppress(e.Button);
-            this.miner.Stop("You took control. Deep Delver stopped.");
+            this.miner.Stop("You took control. Spellbound stopped.");
             return;
         }
 
@@ -175,7 +175,7 @@ public class ModEntry : Mod
             this.Helper.Input.Suppress(e.Button);
             Game1.playSound("bigSelect");
             if (this.miner.Running)
-                this.miner.Stop("Deep Delver stopped.");
+                this.miner.Stop("The spell is broken.");
             else
                 this.open = !this.open;
             return;

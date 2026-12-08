@@ -1,4 +1,6 @@
-# Deep Delver
+# Spellbound
+
+The Wizard puts you under a spell: you walk, mine, chop, water and fight on your own until the spell is broken.
 
 In the mines, tapping every rock and walking to it again and again is tiring on a phone. Tap one button and the farmer does the rounds.
 

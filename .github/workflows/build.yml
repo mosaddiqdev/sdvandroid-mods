@@ -45,7 +45,7 @@ jobs:
       - name: Zip each mod
         run: |
           cd dist
-          mv AutoMiner DeepDelver
+          mv AutoMiner Spellbound
           for mod in */; do
             zip -r "${mod%/}.zip" "$mod"
           done
@@ -171,6 +171,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/DeepDelver.zip
+          path: dist/Spellbound.zip
           archive: false
           if-no-files-found: error
