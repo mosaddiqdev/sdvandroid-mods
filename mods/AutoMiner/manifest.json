@@ -1,7 +1,7 @@
 {
   "Name": "Auto Miner",
   "Author": "You",
-  "Version": "1.3.2",
+  "Version": "1.4.0",
   "Description": "One tap in the mines: the farmer walks to ores, gems, boulders and more, mines them, eats food when health is low, clears what blocks the way, and can take the ladder down.",
   "UniqueID": "You.AutoMiner",
   "EntryDll": "AutoMiner.dll",

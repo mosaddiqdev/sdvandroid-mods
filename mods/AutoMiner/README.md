@@ -8,7 +8,7 @@ In the mines, tapping every rock and walking to it again and again is tiring on 
 - Auto eat: eats when health or energy falls to 1%, 5% or 25% (your choice), before the farmer is exhausted at 0 energy. Can be switched off.
 - Fights monsters that come close with your best sword. Flying ones are waited for, walking ones are walked to. Switch off in the panel to make it wait for you instead.
 - Crates and barrels are broken with a sword.
-- Optional: crates and barrels, forage, plain stone, and taking the ladder down when done.
+- Optional: crates and barrels, forage, plain stone, and taking the ladder down when done. In the Skull Cavern it jumps down shafts (several floors at once) when it can.
 - Stops by itself at a time you pick (default 1 AM, can be switched off), with a full backpack, with no food when low, or when you touch the joystick or any button.
 - Pauses while a monster is close.
 

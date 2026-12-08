@@ -238,6 +238,10 @@ internal class Miner
         }
         GameLocation mine = here;
 
+        // a fall down a shaft is a warp of its own
+        if (here is MineShaft shaftHere && shaftHere.isFallingDownShaft)
+            return;
+
         // wait out menus, cutscenes, fades and warps
         if (Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.isWarping || Game1.fadeToBlack || Game1.globalFade || Game1.currentMinigame != null)
             return;
@@ -426,7 +430,10 @@ internal class Miner
         if (j.Ladder)
         {
             player.faceDirection(dir);
-            mine.checkAction(new Location(j.Tile.X, j.Tile.Y), Game1.viewport, player);
+            if (IsShaft(mine, j.Tile))
+                mine.answerDialogueAction("Shaft_Jump", Array.Empty<string>());   // the shaft asks "jump in?": this is the game's yes
+            else
+                mine.checkAction(new Location(j.Tile.X, j.Tile.Y), Game1.viewport, player);
             this.job = null;   // a new level follows (a warp), or the question dialogue is open
             this.cooldown = 60;
             return;
@@ -907,7 +914,9 @@ internal class Miner
             : new List<Thing>();
 
         // wanted things first; the ladder only when none of them can be reached at all
-        foreach (var (goals, label, ladder) in new[] { (wanted, "", false), (ladderThings, "Going down", true) })
+        // the shaft is better than the ladder (several floors at once), unless the farmer is too weak for the 3 damage
+        var shaftThings = Game1.player.health > 6 ? ladderThings.Where(t => IsShaft(mine, t.Tile)).ToList() : new List<Thing>();
+        foreach (var (goals, label, ladder) in new[] { (wanted, "", false), (shaftThings, "Jumping down the shaft", true), (ladderThings, "Going down", true) })
         {
             if (goals.Count == 0)
                 continue;
@@ -1087,6 +1096,9 @@ internal class Miner
     }
 
     // ---- ladders ---------------------------------------------------------------------------------------------------
+
+    /// <summary>Tile 174 is the shaft: it drops the farmer several floors at once (and costs 3 health).</summary>
+    private static bool IsShaft(GameLocation mine, Point tile) => mine.getTileIndexAt(tile, "Buildings", "mine") == 174;
 
     private IEnumerable<Point> Ladders(GameLocation mine, int width, int height)
     {
