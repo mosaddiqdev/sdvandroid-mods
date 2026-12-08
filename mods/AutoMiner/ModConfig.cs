@@ -22,6 +22,11 @@ internal class ModConfig
     public bool Crates { get; set; } = true;
     public bool Forage { get; set; } = true;
 
+    // farm work, anywhere (the farm, the mountains, the mines)
+    public bool Trees { get; set; }
+    public bool Stumps { get; set; } = true;
+    public bool Water { get; set; } = true;
+
     // help
     public bool EatWhenLow { get; set; } = true;
     /// <summary>Eat when health or energy falls to this percent: 1, 5 or 25.</summary>

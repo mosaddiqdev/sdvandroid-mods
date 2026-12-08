@@ -30,13 +30,17 @@ public class ModEntry : Mod
         helper.Events.GameLoop.UpdateTicked += (_, _) => this.miner.Tick();
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.miner.Stop();
         helper.Events.GameLoop.DayEnding += (_, _) => this.miner.Stop();
-        helper.Events.Player.Warped += (_, _) => this.miner.OnWarped();
+        helper.Events.Player.Warped += (_, e) =>
+        {
+            if (e.IsLocalPlayer)
+                this.miner.OnWarped();
+        };
         helper.Events.Display.RenderedHud += this.OnRenderedHud;
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
     }
 
-    private bool CanShow => Context.IsWorldReady && Game1.currentLocation is MineShaft && Game1.activeClickableMenu == null
-        && !Scene.HudHidden && !Game1.globalFade && !Game1.isWarping && !Game1.newDay;
+    private bool CanShow => Context.IsWorldReady && Game1.currentLocation != null && Game1.activeClickableMenu == null
+        && !Game1.eventUp && !Game1.isFestival() && !Scene.HudHidden && !Game1.globalFade && !Game1.isWarping && !Game1.newDay;
 
     private Rectangle ButtonArea()
     {
@@ -56,44 +60,60 @@ public class ModEntry : Mod
             this.Save();
         });
 
-    private List<Row> Rows() => new()
+    private int page;
+
+    private List<Row> Rows()
     {
-        new TitleRow("Auto Miner", () => this.open = false),
-        new ButtonRow(this.miner.Running ? "Stop" : "Start mining", () =>
+        var rows = new List<Row>
         {
-            if (this.miner.Running)
-                this.miner.Stop();
-            else
+            new TitleRow("Auto Miner", () => this.open = false),
+            new ButtonRow(this.miner.Running ? "Stop" : "Start", () =>
             {
-                this.miner.Start();
-                this.open = !this.miner.Running;   // out of the way while it works
-            }
-        }),
+                if (this.miner.Running)
+                    this.miner.Stop();
+                else
+                {
+                    this.miner.Start();
+                    this.open = !this.miner.Running;   // out of the way while it works
+                }
+            }),
+            new SegRow("Page", new[] { "Mine", "Farm", "Help" }, this.page, i => this.page = i)
+        };
 
-        new SectionRow("Mine"),
-        this.Switch("Ores", () => this.config.Ores, v => this.config.Ores = v),
-        this.Switch("Gems and geodes", () => this.config.Gems, v => this.config.Gems = v),
-        this.Switch("Boulders", () => this.config.Boulders, v => this.config.Boulders = v),
-        this.Switch("Plain stone", () => this.config.Stone, v => this.config.Stone = v),
-        this.Switch("Crates and barrels", () => this.config.Crates, v => this.config.Crates = v),
-        this.Switch("Forage (cave carrots...)", () => this.config.Forage, v => this.config.Forage = v),
-
-        new SectionRow("Help"),
-        this.Switch("Auto eat", () => this.config.EatWhenLow, v => this.config.EatWhenLow = v),
-        new SegRow("Eat at", new[] { "1%", "5%", "25%" }, this.config.EatAt <= 1 ? 0 : this.config.EatAt <= 5 ? 1 : 2, i =>
+        if (this.page == 0)
         {
-            this.config.EatAt = new[] { 1, 5, 25 }[i];
-            this.Save();
-        }),
-        this.Switch("Fight monsters", () => this.config.FightMonsters, v => this.config.FightMonsters = v),
-        this.Switch("Stop at set time", () => this.config.StopAtTime, v => this.config.StopAtTime = v),
-        new SegRow("Stop at", new[] { "11 PM", "12 AM", "1 AM", "1:50" }, Array.IndexOf(StopTimes, this.config.StopTime) is var k and >= 0 ? k : 2, i =>
+            rows.Add(this.Switch("Ores", () => this.config.Ores, v => this.config.Ores = v));
+            rows.Add(this.Switch("Gems and geodes", () => this.config.Gems, v => this.config.Gems = v));
+            rows.Add(this.Switch("Boulders", () => this.config.Boulders, v => this.config.Boulders = v));
+            rows.Add(this.Switch("Plain stone", () => this.config.Stone, v => this.config.Stone = v));
+            rows.Add(this.Switch("Crates and barrels", () => this.config.Crates, v => this.config.Crates = v));
+            rows.Add(this.Switch("Forage", () => this.config.Forage, v => this.config.Forage = v));
+            rows.Add(this.Switch("Go down when done", () => this.config.GoDown, v => this.config.GoDown = v));
+        }
+        else if (this.page == 1)
         {
-            this.config.StopTime = StopTimes[i];
-            this.Save();
-        }),
-        this.Switch("Go down when done", () => this.config.GoDown, v => this.config.GoDown = v)
-    };
+            rows.Add(this.Switch("Chop trees", () => this.config.Trees, v => this.config.Trees = v));
+            rows.Add(this.Switch("Stumps and logs", () => this.config.Stumps, v => this.config.Stumps = v));
+            rows.Add(this.Switch("Water crops", () => this.config.Water, v => this.config.Water = v));
+        }
+        else
+        {
+            rows.Add(this.Switch("Auto eat", () => this.config.EatWhenLow, v => this.config.EatWhenLow = v));
+            rows.Add(new SegRow("Eat at", new[] { "1%", "5%", "25%" }, this.config.EatAt <= 1 ? 0 : this.config.EatAt <= 5 ? 1 : 2, i =>
+            {
+                this.config.EatAt = new[] { 1, 5, 25 }[i];
+                this.Save();
+            }));
+            rows.Add(this.Switch("Fight monsters", () => this.config.FightMonsters, v => this.config.FightMonsters = v));
+            rows.Add(this.Switch("Stop at set time", () => this.config.StopAtTime, v => this.config.StopAtTime = v));
+            rows.Add(new SegRow("Stop at", new[] { "11 PM", "12 AM", "1 AM", "1:50" }, Array.IndexOf(StopTimes, this.config.StopTime) is var k and >= 0 ? k : 2, i =>
+            {
+                this.config.StopTime = StopTimes[i];
+                this.Save();
+            }));
+        }
+        return rows;
+    }
 
     private void OnRenderedHud(object? sender, RenderedHudEventArgs e)
     {
@@ -180,6 +200,11 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Ores, v => this.config.Ores = v, () => "Mine ores");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Gems, v => this.config.Gems = v, () => "Mine gems and geodes");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Boulders, v => this.config.Boulders = v, () => "Mine boulders");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Trees, v => this.config.Trees = v, () => "Chop trees",
+            () => "Grown trees only. Never trees with a tapper, mystic trees, young trees, fruit trees or the Town's trees.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Stumps, v => this.config.Stumps = v, () => "Stumps and logs");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Water, v => this.config.Water = v, () => "Water crops",
+            () => "Waters dry crops and garden pots, and refills the can at water. Needs a watering can in your backpack.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Stone, v => this.config.Stone = v, () => "Mine plain stone");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Crates, v => this.config.Crates = v, () => "Break crates and barrels");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Forage, v => this.config.Forage = v, () => "Pick up forage");

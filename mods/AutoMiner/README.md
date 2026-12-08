@@ -12,7 +12,12 @@ In the mines, tapping every rock and walking to it again and again is tiring on 
 - Stops by itself at a time you pick (default 1 AM, can be switched off), with a full backpack, with no food when low, or when you touch the joystick or any button.
 - Pauses while a monster is close.
 
-Works only inside the mines and Skull Cavern. You need a pickaxe in your backpack.
+Farm work, anywhere (the farm, the mountains, the mines):
+- Chop trees: grown trees only. It never touches trees with a tapper, mystic trees, young trees, fruit trees, or the Town's trees (the game does not allow those).
+- Stumps and logs: tree stumps and the large stumps and hollow logs.
+- Water crops: waters dry crops and garden pots, and refills the can at water by itself. Crops that are already watered, dead, or need no water are skipped.
+
+Mine tasks work in any location too (a boulder or stone on the farm, say). Giant crops are left alone. You need the matching tool in your backpack: pickaxe, axe or watering can.
 
 Tap the pickaxe button to open the panel, then Start mining. Tap the button again (it shows a stop square) to stop. Keyboard: N. Settings are also in Generic Mod Config Menu.
 

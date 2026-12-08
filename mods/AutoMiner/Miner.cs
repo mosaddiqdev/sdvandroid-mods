@@ -14,7 +14,7 @@ using SObject = StardewValley.Object;
 
 namespace AutoMiner;
 
-internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Supply, Twig, Forage, Weeds }
+internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Supply, Twig, Forage, Weeds, Tree, Wood, Crop, Refill }
 
 /// <summary>One thing on the floor: an object, or a boulder which covers several tiles.</summary>
 internal record Thing(Kind Kind, Point Tile, ResourceClump? Clump, Point[] Footprint);
@@ -66,7 +66,7 @@ internal class Miner
     private readonly Action<string> say;
 
     private Job? job;
-    private bool swinging, sawUsing, holding, fighting;
+    private bool swinging, sawUsing, holding, fighting, mineMode;
     private int cooldown, stuck, now, noEat;
     private Vector2 lastPos;
     private string? lastLocation;
@@ -94,16 +94,12 @@ internal class Miner
 
     public void Start()
     {
-        if (Game1.currentLocation is not MineShaft)
+        if (Game1.currentLocation == null || (this.ToolSlot<Pickaxe>() < 0 && this.ToolSlot<Axe>() < 0 && this.ToolSlot<WateringCan>() < 0))
         {
-            this.say("Auto Miner works inside the mines.");
+            this.say("Put a pickaxe, axe or watering can in your backpack first.");
             return;
         }
-        if (this.ToolSlot<Pickaxe>() < 0)
-        {
-            this.say("Put a pickaxe in your backpack first.");
-            return;
-        }
+        this.mineMode = Game1.currentLocation is MineShaft;
         this.Reset();
         this.previousTool = Game1.player.CurrentToolIndex;
         this.Running = true;
@@ -145,7 +141,13 @@ internal class Miner
         this.lastLocation = null;
     }
 
-    public void OnWarped() => this.Reset();
+    public void OnWarped()
+    {
+        if (this.Running && !this.mineMode)
+            this.Stop("You left the area. Auto Miner stopped.");
+        else
+            this.Reset();
+    }
 
     // ---- every tick -----------------------------------------------------------------------------------------------
 
@@ -158,11 +160,13 @@ internal class Miner
         Farmer player = Game1.player;
         if (!StardewModdingAPI.Context.IsWorldReady)
             return;
-        if (Game1.currentLocation is not MineShaft mine)
+        GameLocation? here = Game1.currentLocation;
+        if (here == null || (this.mineMode && here is not MineShaft))
         {
             this.Stop("Left the mine. Auto Miner stopped.");
             return;
         }
+        GameLocation mine = here;
 
         // wait out menus, cutscenes, fades and warps
         if (Game1.activeClickableMenu != null || Game1.eventUp || Game1.dialogueUp || Game1.isWarping || Game1.fadeToBlack || Game1.globalFade || Game1.currentMinigame != null)
@@ -278,7 +282,7 @@ internal class Miner
 
     // ---- work on the current job -----------------------------------------------------------------------------------
 
-    private void Work(MineShaft mine)
+    private void Work(GameLocation mine)
     {
         Job j = this.job!;
         Farmer player = Game1.player;
@@ -357,7 +361,7 @@ internal class Miner
             player.BeginUsingTool();
     }
 
-    private void AfterSwing(MineShaft mine)
+    private void AfterSwing(GameLocation mine)
     {
         Job? j = this.job;
         if (j == null)
@@ -386,18 +390,38 @@ internal class Miner
         this.job = null;
     }
 
-    private bool StillThere(MineShaft mine, Job j)
+    private bool StillThere(GameLocation mine, Job j)
     {
         if (j.Clump != null)
             return mine.resourceClumps.Contains(j.Clump);
+        Vector2 at = new(j.Tile.X, j.Tile.Y);
+        switch (j.Kind)
+        {
+            case Kind.Tree:
+                return mine.terrainFeatures.TryGetValue(at, out var t1) && t1 is Tree a && !a.stump.Value && a.health.Value > -99;
+            case Kind.Wood:
+                return mine.terrainFeatures.TryGetValue(at, out var t2) && t2 is Tree b && b.stump.Value && b.health.Value > -99;
+            case Kind.Crop:
+                return (mine.terrainFeatures.TryGetValue(at, out var t3) && t3 is HoeDirt hd && NeedsWater(hd))
+                    || (mine.Objects.TryGetValue(at, out SObject? po) && po is IndoorPot pot && pot.hoeDirt.Value is HoeDirt pd && NeedsWater(pd));
+            case Kind.Refill:
+                return this.ToolOf<WateringCan>() is WateringCan can && !can.IsBottomless && can.WaterLeft <= 0;
+        }
         return mine.Objects.TryGetValue(new Vector2(j.Tile.X, j.Tile.Y), out SObject? o) && o != null && Classify(o) == j.Kind;
     }
 
     /// <summary>How much is left to break. It must go down with each hit, or the tool cannot break it.</summary>
-    private static float Hp(MineShaft mine, Job j)
+    private static float Hp(GameLocation mine, Job j)
     {
         if (j.Clump != null)
             return j.Clump.health.Value;
+        Vector2 at = new(j.Tile.X, j.Tile.Y);
+        if (j.Kind is Kind.Tree or Kind.Wood)
+            return mine.terrainFeatures.TryGetValue(at, out var tf) && tf is Tree tr ? tr.health.Value : 0;
+        if (j.Kind == Kind.Crop)
+            return 1;   // dry; after the can it is gone, which counts as progress
+        if (j.Kind == Kind.Refill)
+            return -1;
         if (mine.Objects.TryGetValue(new Vector2(j.Tile.X, j.Tile.Y), out SObject? o) && o != null)
             return o is BreakableContainer bc ? CrateHealth(bc) : o.MinutesUntilReady;
         return 0;
@@ -412,7 +436,7 @@ internal class Miner
 
     // ---- fighting --------------------------------------------------------------------------------------------------
 
-    private bool Fight(MineShaft mine, Farmer player)
+    private bool Fight(GameLocation mine, Farmer player)
     {
         Monster? target = null;
         float best = float.MaxValue;
@@ -564,13 +588,17 @@ internal class Miner
         Kind.Stone => this.Cfg.Stone || (this.Cfg.GoDown && !ladderKnown),   // stones hide the way down
         Kind.Crate or Kind.Supply => this.Cfg.Crates,
         Kind.Forage => this.Cfg.Forage,
+        Kind.Tree => this.Cfg.Trees,
+        Kind.Wood => this.Cfg.Stumps,
+        Kind.Crop or Kind.Refill => true,
         _ => false
     };
 
     /// <summary>A small push in the order: forage and ore first, then gems, crates, boulders, plain stone.</summary>
     private static int Bias(Kind kind) => kind switch
     {
-        Kind.Forage or Kind.Ore => 0,
+        Kind.Forage or Kind.Ore or Kind.Crop or Kind.Refill => 0,
+        Kind.Tree or Kind.Wood => 2,
         Kind.Gem => 1,
         Kind.Crate or Kind.Supply => 3,
         Kind.Boulder => 4,
@@ -583,6 +611,7 @@ internal class Miner
         Kind.Weeds or Kind.Twig => 3,
         Kind.Stone => 4,
         Kind.Ore or Kind.Gem or Kind.Forage => 5,
+        Kind.Tree or Kind.Wood => 12,
         Kind.Crate or Kind.Supply => this.Cfg.Crates ? 6 : 12,   // not the crates the player switched off, unless they block
         _ => 10
     };
@@ -610,12 +639,12 @@ internal class Miner
         return null;
     }
 
-    private Job? Plan(MineShaft mine)
+    private Job? Plan(GameLocation mine)
     {
         Farmer player = Game1.player;
         Point me = player.TilePoint;
         int w = mine.Map.DisplayWidth / 64, h = mine.Map.DisplayHeight / 64;
-        List<Point> ladders = this.Ladders(mine, w, h).ToList();
+        List<Point> ladders = mine is MineShaft ? this.Ladders(mine, w, h).ToList() : new List<Point>();
         bool ladderKnown = ladders.Count > 0;
         bool haveAxe = this.ToolSlot<Axe>() >= 0;
         int pick = this.ToolOf<Pickaxe>() is Pickaxe pa ? pa.UpgradeLevel : 0;
@@ -634,20 +663,80 @@ internal class Miner
         }
         foreach (ResourceClump clump in mine.resourceClumps)
         {
+            if (clump is GiantCrop)
+                continue;   // giant crops are not rocks
             Point tile = new((int)clump.Tile.X, (int)clump.Tile.Y);
             int id = clump.parentSheetIndex.Value;
-            if (this.skip.Contains(tile) || id is 600 or 602 || (id == 622 && pick < 3) || (id == 672 && pick < 2))
-                continue;   // stumps and logs need an axe; the big meteorite and boulder need a stronger pickaxe
+            Kind ck;
+            if (id is 600 or 602)   // large stump, hollow log: axe
+            {
+                if (!this.Cfg.Stumps || !haveAxe)
+                    continue;
+                ck = Kind.Wood;
+            }
+            else if (id is 148 or 622 or 672 or 752 or 754 or 756 or 758 && !((id == 622 && pick < 3) || (id == 672 && pick < 2)))
+                ck = Kind.Boulder;   // the big meteorite and boulder need a stronger pickaxe
+            else
+                continue;
+            if (this.skip.Contains(tile))
+                continue;
             var foot = new List<Point>();
             for (int x = 0; x < clump.width.Value; x++)
                 for (int y = 0; y < clump.height.Value; y++)
                     foot.Add(new Point(tile.X + x, tile.Y + y));
-            var thing = new Thing(Kind.Boulder, tile, clump, foot.ToArray());
+            var thing = new Thing(ck, tile, clump, foot.ToArray());
             foreach (Point f in foot)
                 things[f] = thing;
         }
 
-        var wanted = things.Values.Distinct().Where(t => this.Wants(t.Kind, ladderKnown)).ToList();
+        // trees: grown ones (not tapped, not mystic) and stumps. Young trees, fruit trees and the Town's trees are left alone.
+        if ((this.Cfg.Trees || this.Cfg.Stumps) && haveAxe && mine is not Town)
+        {
+            foreach (var pair in mine.terrainFeatures.Pairs)
+            {
+                if (pair.Value is not Tree tree || tree.health.Value <= -99)
+                    continue;
+                Point tile = new((int)pair.Key.X, (int)pair.Key.Y);
+                if (this.skip.Contains(tile) || mine.Objects.ContainsKey(pair.Key))   // an object on a tree's tile is a tapper
+                    continue;
+                if (tree.stump.Value)
+                {
+                    if (this.Cfg.Stumps)
+                        things[tile] = new Thing(Kind.Wood, tile, null, new[] { tile });
+                }
+                else if (this.Cfg.Trees && tree.growthStage.Value >= 5 && !tree.tapped.Value && tree.treeType.Value != "8")
+                    things[tile] = new Thing(Kind.Tree, tile, null, new[] { tile });
+            }
+        }
+
+        // crops which are dry; with an empty can, the water to refill it
+        var extra = new List<Thing>();
+        if (this.Cfg.Water && this.ToolOf<WateringCan>() is WateringCan can)
+        {
+            var dry = new List<Point>();
+            foreach (var pair in mine.terrainFeatures.Pairs)
+            {
+                if (pair.Value is HoeDirt hd && NeedsWater(hd))
+                    dry.Add(new Point((int)pair.Key.X, (int)pair.Key.Y));
+            }
+            foreach (var pair in mine.Objects.Pairs)
+            {
+                if (pair.Value is IndoorPot pot && pot.hoeDirt.Value is HoeDirt pd && NeedsWater(pd))
+                    dry.Add(new Point((int)pair.Key.X, (int)pair.Key.Y));
+            }
+            dry.RemoveAll(p => this.skip.Contains(p));
+            if (dry.Count > 0 && !can.IsBottomless && can.WaterLeft <= 0)
+            {
+                for (int x = 0; x < w; x++)
+                    for (int y = 0; y < h; y++)
+                        if (!this.skip.Contains(new Point(x, y)) && mine.CanRefillWateringCanOnTile(x, y))
+                            extra.Add(new Thing(Kind.Refill, new Point(x, y), null, new[] { new Point(x, y) }));
+            }
+            else
+                extra.AddRange(dry.Select(p => new Thing(Kind.Crop, p, null, new[] { p })));
+        }
+
+        var wanted = things.Values.Distinct().Where(t => this.Wants(t.Kind, ladderKnown)).Concat(extra).ToList();
         var ladderThings = this.Cfg.GoDown
             ? ladders.Where(l => !this.skip.Contains(l)).Select(l => new Thing(Kind.Stone, l, null, new[] { l })).ToList()
             : new List<Thing>();
@@ -666,7 +755,7 @@ internal class Miner
 
     /// <summary>Walk the whole floor once (cheapest steps first) and take the cheapest goal. If every goal is walled in by
     /// breakable things, take the first one of those on the cheapest route.</summary>
-    private Job? Choose(MineShaft mine, Point me, int w, int h, Dictionary<Point, Thing> things, List<Thing> goals, string label, bool ladder)
+    private Job? Choose(GameLocation mine, Point me, int w, int h, Dictionary<Point, Thing> things, List<Thing> goals, string label, bool ladder)
     {
         // pass 1: only free tiles
         int[] free = this.Walk(mine, me, w, h, things, false, out _);
@@ -692,7 +781,7 @@ internal class Miner
             return new Job
             {
                 Kind = o.Thing.Kind, Tile = tile, Stand = o.Stand, Path = path, Clump = o.Thing.Clump, Ladder = ladder,
-                Label = ladder ? label : "Mining " + Name(o.Thing.Kind)
+                Label = ladder ? label : Verb(o.Thing.Kind)
             };
         }
 
@@ -762,7 +851,7 @@ internal class Miner
 
     /// <summary>Cheapest cost from <paramref name="me"/> to every tile. A free tile costs 1. With <paramref name="breakThrough"/>
     /// a breakable thing can be entered too, at the price of breaking it.</summary>
-    private int[] Walk(MineShaft mine, Point me, int w, int h, Dictionary<Point, Thing> things, bool breakThrough, out Point[] parent)
+    private int[] Walk(GameLocation mine, Point me, int w, int h, Dictionary<Point, Thing> things, bool breakThrough, out Point[] parent)
     {
         var cost = new int[w * h];
         parent = new Point[w * h];
@@ -811,16 +900,16 @@ internal class Miner
         return cost;
     }
 
-    private static bool IsFree(MineShaft mine, Point p)
+    private static bool IsFree(GameLocation mine, Point p)
     {
-        if (!mine.isTilePassable(new Location(p.X, p.Y), Game1.viewport))
+        if (!mine.isTilePassable(new Location(p.X, p.Y), Game1.viewport) || mine.isWaterTile(p.X, p.Y))
             return false;
-        if (mine.Objects.TryGetValue(new Vector2(p.X, p.Y), out SObject? o) && o != null && !o.isPassable())
-            return false;
-        return true;
+        // objects, furniture, buildings and terrain features (trees, bushes) block; crops and grass do not
+        const CollisionMask solid = CollisionMask.Objects | CollisionMask.Furniture | CollisionMask.Buildings | CollisionMask.TerrainFeatures | CollisionMask.LocationSpecific;
+        return !mine.IsTileBlockedBy(new Vector2(p.X, p.Y), solid, CollisionMask.None);
     }
 
-    private Stack<Point>? FindPath(MineShaft mine, Point from, Point to, int limit = PathLimit)
+    private Stack<Point>? FindPath(GameLocation mine, Point from, Point to, int limit = PathLimit)
     {
         try
         {
@@ -834,7 +923,7 @@ internal class Miner
 
     // ---- ladders ---------------------------------------------------------------------------------------------------
 
-    private IEnumerable<Point> Ladders(MineShaft mine, int width, int height)
+    private IEnumerable<Point> Ladders(GameLocation mine, int width, int height)
     {
         for (int x = 0; x < width; x++)
         {
@@ -902,7 +991,8 @@ internal class Miner
     private Item? ToolFor(Kind kind) => kind switch
     {
         Kind.Crate => this.Weapon() ?? this.ToolOf<Pickaxe>(),
-        Kind.Twig => this.ToolOf<Axe>(),
+        Kind.Twig or Kind.Tree or Kind.Wood => this.ToolOf<Axe>(),
+        Kind.Crop or Kind.Refill => this.ToolOf<WateringCan>(),
         _ => this.ToolOf<Pickaxe>()
     };
 
@@ -934,6 +1024,19 @@ internal class Miner
         if (to.Y > from.Y) return 2;
         return 3;
     }
+
+    private static string Verb(Kind kind) => kind switch
+    {
+        Kind.Tree => "Chopping a tree",
+        Kind.Wood => "Chopping a stump",
+        Kind.Crop => "Watering crops",
+        Kind.Refill => "Refilling the can",
+        Kind.Forage => "Picking up forage",
+        _ => "Mining " + Name(kind)
+    };
+
+    private static bool NeedsWater(HoeDirt hd) =>
+        hd.crop != null && !hd.crop.dead.Value && hd.needsWatering() && !hd.isWatered() && !hd.hasPaddyCrop();
 
     private static string Name(Kind kind) => kind switch
     {
