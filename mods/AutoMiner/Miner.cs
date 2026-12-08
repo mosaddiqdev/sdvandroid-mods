@@ -14,7 +14,10 @@ using SObject = StardewValley.Object;
 
 namespace AutoMiner;
 
-internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Twig, Forage, Weeds }
+internal enum Kind { Ore, Gem, Boulder, Stone, Crate, Supply, Twig, Forage, Weeds }
+
+/// <summary>One thing on the floor: an object, or a boulder which covers several tiles.</summary>
+internal record Thing(Kind Kind, Point Tile, ResourceClump? Clump, Point[] Footprint);
 
 /// <summary>One thing to do: stand at <see cref="Stand"/>, face <see cref="Tile"/>, and break it, pick it up, or climb it.</summary>
 internal class Job
@@ -26,23 +29,36 @@ internal class Job
     public ResourceClump? Clump;
     public bool Ladder;
     public int Swings;
+    public int NoProgress;
+    public int NoStart;
     public int Replans;
+    public float Hp;
     public string Label = "";
 }
 
 /// <summary>
-/// The autopilot. It uses the game's own pieces: PathFindController (the game's walker, which Farmer.Update drives through
-/// Character.controller), Farmer.BeginUsingTool with lastClick (what pressUseToolButton ends with), Farmer.eatHeldObject (what
-/// the game uses when you eat from the toolbar), and GameLocation.checkAction (what a tap on a ladder or forage does).
+/// The autopilot. Priority, from the top, on every tick:
+///   1. Safety stops (very late, backpack full, no energy, the player touched the screen).
+///   2. Eat, if health or energy is low.
+///   3. Fight a monster which is close.
+///   4. The job in hand (walk, then swing).
+///   5. A new job: the cheapest reachable wanted thing, by walking distance plus a small bias (ore, then gems, crates,
+///      boulders, stone). If nothing wanted can be reached, break the first obstacle on the cheapest route to one.
+///   6. If nothing is left and "Go down" is on, the ladder.
+/// It uses the game's own pieces: PathFindController (the walker which Farmer.Update drives), MeleeWeapon.leftClick (a sword
+/// swing), Farmer.BeginUsingTool with lastClick (a pickaxe or axe swing), Farmer.eatObject (what the Auto Eat mod calls) and
+/// GameLocation.checkAction (a tap on a ladder or forage).
 /// </summary>
 internal class Miner
 {
     private const int LateHour = 2500;      // 1 AM: stop before the farmer passes out at 2 AM
-    private const int MaxSwings = 14;
+    private const int MaxSwings = 40;
     private const int MaxReplans = 8;
-    private const int MonsterWait = 600;   // 10 seconds of waiting, then give up
-    private const int Look = 5;             // how many of the nearest targets get a path test per plan
-    private const int PathLimit = 1200;
+    private const int PathLimit = 4000;
+    private const int Engage = 64 * 3;      // a monster this close (pixels) is fought
+    private const int Reach = 100;          // a monster this close is hit
+    private const int WaitForFlyer = 240;   // 4 seconds of standing still for a flying monster, then back to work
+    private const int GiveUpFight = 1500;   // 25 seconds on one monster, then ignore it
 
     private static readonly HashSet<string> OreIds = new() { "751", "290", "764", "765", "95" };
     private static readonly HashSet<string> GemIds = new() { "2", "4", "6", "8", "10", "12", "14", "44", "46", "75", "76", "77", "819", "843", "844" };
@@ -51,15 +67,16 @@ internal class Miner
     private readonly Action<string> say;
 
     private Job? job;
-    private bool swinging, eating;
-    private int cooldown, stuck;
+    private bool swinging, sawUsing, holding, fighting;
+    private int cooldown, stuck, now, noEat;
     private Vector2 lastPos;
     private string? lastLocation;
     private int previousTool = -1;
     private readonly HashSet<Point> skip = new();
-    private bool noLadderWarned;
-    private int monsterWait, eatTries;
-    private float eatMark;
+    private readonly Dictionary<Monster, int> fightTicks = new();
+    private readonly Dictionary<Monster, int> ignoreUntil = new();
+    private readonly Dictionary<Monster, int> waited = new();
+    private int lastRepath;
 
     public bool Running { get; private set; }
 
@@ -120,12 +137,13 @@ internal class Miner
     private void Reset()
     {
         this.job = null;
-        this.swinging = this.eating = false;
-        this.cooldown = this.stuck = 0;
+        this.swinging = this.sawUsing = this.holding = this.fighting = false;
+        this.cooldown = this.stuck = this.noEat = this.lastRepath = 0;
         this.skip.Clear();
-        this.noLadderWarned = false;
+        this.fightTicks.Clear();
+        this.ignoreUntil.Clear();
+        this.waited.Clear();
         this.lastLocation = null;
-        this.monsterWait = this.eatTries = 0;
     }
 
     public void OnWarped() => this.Reset();
@@ -136,6 +154,7 @@ internal class Miner
     {
         if (!this.Running)
             return;
+        this.now++;
 
         Farmer player = Game1.player;
         if (!StardewModdingAPI.Context.IsWorldReady)
@@ -164,6 +183,7 @@ internal class Miner
             this.lastLocation = key;
         }
 
+        // 1. safety
         if (Game1.timeOfDay >= LateHour)
         {
             this.Stop("It is very late. Auto Miner stopped so you do not pass out.");
@@ -178,55 +198,54 @@ internal class Miner
         // a swing or a meal in progress
         if (player.isEating || player.UsingTool)
         {
-            this.swinging = this.swinging || player.UsingTool;
+            if (!this.fighting)
+            {
+                this.sawUsing |= player.UsingTool;
+                this.swinging |= player.UsingTool;
+            }
             return;
         }
-        if (this.eating)
-        {
-            this.eating = false;
-        }
+        this.fighting = false;
         if (this.swinging)
         {
             this.swinging = false;
             this.AfterSwing(mine);
         }
-        if (player.IsBusyDoingSomething() && player.controller == null)
+        if (player.freezePause > 0)
             return;
 
-        // eating comes first: a hungry farmer next to a monster still needs the meal
+        // 2. eat
         if (this.Cfg.EatWhenLow && this.NeedsFood())
         {
-            float now = player.health + player.Stamina;
-            if (now > this.eatMark)
-                this.eatTries = 0;
-            if (this.eatTries < 4 && this.TryEat())
+            if (this.now >= this.noEat)
             {
-                this.eatMark = now;
-                this.eatTries++;
-                this.Status = "Eating";
-                return;
+                if (this.TryEat(player))
+                {
+                    this.Status = "Eating";
+                    return;
+                }
+                this.noEat = this.now + 120;   // nothing to eat just now; look again in two seconds
+                if (!this.HasFood())
+                {
+                    this.Stop("Low on health or energy and there is no food. Auto Miner stopped.");
+                    return;
+                }
             }
-            this.Stop(this.eatTries >= 4 ? "Eating did not help. Auto Miner stopped." : "Low on health or energy and there is no food. Auto Miner stopped.");
-            return;
         }
-
-        // monsters: stop walking and wait until the player has dealt with them
-        if (this.Cfg.PauseNearMonsters && this.MonsterNear(mine))
-        {
-            player.controller = null;
-            player.Halt();
-            this.Status = "Paused: monster nearby";
-            if (++this.monsterWait > MonsterWait)
-                this.Stop("A monster is still close. Auto Miner stopped.");
-            return;
-        }
-        this.monsterWait = 0;
-
-        if (player.Stamina < 4f)
+        if (player.Stamina < 4f && !this.Cfg.EatWhenLow)
         {
             this.Stop("Out of energy. Auto Miner stopped.");
             return;
         }
+        if (player.Stamina < 1f)
+        {
+            this.Stop("Out of energy. Auto Miner stopped.");
+            return;
+        }
+
+        // 3. monsters
+        if (this.Fight(mine, player))
+            return;
 
         // walking: just watch that we are not stuck
         if (player.controller != null)
@@ -248,29 +267,19 @@ internal class Miner
             return;
         }
 
+        // 4 and 5. the job in hand, or a new one
         if (this.job == null)
         {
             this.job = this.Plan(mine);
             if (this.job == null)
             {
                 this.cooldown = 30;
-                this.OnNothingToDo(mine);
+                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down. Auto Miner stopped." : "Nothing left to do here. Auto Miner stopped.");
                 return;
             }
         }
 
         this.Work(mine);
-    }
-
-    private void OnNothingToDo(MineShaft mine)
-    {
-        if (this.Cfg.GoDown && !this.noLadderWarned && !this.LadderKnown(mine))
-        {
-            this.noLadderWarned = true;   // plain stone is now wanted, so this only happens when even that is gone
-            this.Stop("No ladder found on this level. Auto Miner stopped.");
-            return;
-        }
-        this.Stop("Nothing left to do here. Auto Miner stopped.");
     }
 
     // ---- work on the current job -----------------------------------------------------------------------------------
@@ -313,6 +322,7 @@ internal class Miner
         {
             player.faceDirection(dir);
             mine.checkAction(new Location(j.Tile.X, j.Tile.Y), Game1.viewport, player);
+            this.skip.Add(j.Tile);   // if it is still there next time (full backpack...), leave it
             this.job = null;
             return;
         }
@@ -322,30 +332,57 @@ internal class Miner
             this.job = null;
             return;
         }
-        if (j.Swings >= MaxSwings)
+        if (j.Swings >= MaxSwings || j.NoStart > 6 || j.NoProgress >= 3)
         {
             this.GiveUpJob();
             return;
         }
 
-        int slot = this.ToolSlot(j.Kind == Kind.Twig ? typeof(Axe) : typeof(Pickaxe));
-        if (slot < 0)
+        Item? tool = this.ToolFor(j.Kind);
+        if (tool == null)
         {
             this.GiveUpJob();
             return;
         }
-        player.CurrentToolIndex = slot;
+        player.CurrentToolIndex = player.Items.IndexOf(tool);
         player.faceDirection(dir);
-        player.lastClick = new Vector2(j.Tile.X * 64 + 32, j.Tile.Y * 64 + 32);
-        player.BeginUsingTool();
+        j.Hp = Hp(mine, j);
+        this.Swing(player, tool, j.Tile);
         j.Swings++;
         this.swinging = true;
+        this.sawUsing = false;
+    }
+
+    /// <summary>A sword goes through its own leftClick (as a tap does); a pickaxe or an axe through BeginUsingTool with lastClick.</summary>
+    private void Swing(Farmer player, Item tool, Point tile)
+    {
+        player.lastClick = new Vector2(tile.X * 64 + 32, tile.Y * 64 + 32);
+        if (tool is MeleeWeapon weapon)
+            weapon.leftClick(player);
+        else
+            player.BeginUsingTool();
     }
 
     private void AfterSwing(MineShaft mine)
     {
-        if (this.job != null && !this.StillThere(mine, this.job))
+        Job? j = this.job;
+        if (j == null)
+            return;
+        if (!this.StillThere(mine, j))
+        {
             this.job = null;   // it broke; whatever it dropped lands next to the farmer and is picked up
+            return;
+        }
+        if (!this.sawUsing)
+        {
+            j.NoStart++;   // the swing never started
+            j.Swings--;
+            return;
+        }
+        if (j.Hp < 0 || Hp(mine, j) < j.Hp)
+            j.NoProgress = 0;
+        else
+            j.NoProgress++;   // the tool is too weak for it, or it is not being hit
     }
 
     private void GiveUpJob()
@@ -362,6 +399,167 @@ internal class Miner
         return mine.Objects.TryGetValue(new Vector2(j.Tile.X, j.Tile.Y), out SObject? o) && o != null && Classify(o) == j.Kind;
     }
 
+    /// <summary>How much is left to break. It must go down with each hit, or the tool cannot break it.</summary>
+    private static float Hp(MineShaft mine, Job j)
+    {
+        if (j.Clump != null)
+            return j.Clump.health.Value;
+        if (mine.Objects.TryGetValue(new Vector2(j.Tile.X, j.Tile.Y), out SObject? o) && o != null)
+            return o is BreakableContainer bc ? CrateHealth(bc) : o.MinutesUntilReady;
+        return 0;
+    }
+
+    private static readonly System.Reflection.FieldInfo? CrateHealthField =
+        typeof(BreakableContainer).GetField("health", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+
+    /// <summary>The crate's health is protected in the game, so it is read through reflection. -1 if that fails (no progress check).</summary>
+    private static float CrateHealth(BreakableContainer bc) =>
+        CrateHealthField?.GetValue(bc) is Netcode.NetInt n ? n.Value : -1;
+
+    // ---- fighting --------------------------------------------------------------------------------------------------
+
+    private bool Fight(MineShaft mine, Farmer player)
+    {
+        Monster? target = null;
+        float best = float.MaxValue;
+        Vector2 me = player.GetBoundingBox().Center.ToVector2();
+        foreach (NPC npc in mine.characters)
+        {
+            if (npc is not Monster m || m.IsInvisible || m.Health <= 0)
+                continue;
+            float d = Vector2.Distance(m.GetBoundingBox().Center.ToVector2(), me);
+            if (d > Engage || d >= best)
+                continue;
+            if (m is RockCrab crab && crab.isHidingInShell && this.ToolSlot<Pickaxe>() < 0)
+                continue;
+            target = m;
+            best = d;
+        }
+        if (target == null)
+        {
+            this.holding = false;
+            return false;
+        }
+
+        // too long on one monster, or a flyer which will not come: carry on mining, and swing only when it is right here
+        this.fightTicks.TryGetValue(target, out int spent);
+        this.fightTicks[target] = ++spent;
+        bool ignored = this.ignoreUntil.TryGetValue(target, out int until) && this.now < until;
+        if (spent > GiveUpFight)
+            this.ignoreUntil[target] = this.now + 900;
+
+        Item? weapon = this.Weapon();
+        bool crabInShell = target is RockCrab c && c.isHidingInShell;
+        Item? tool = crabInShell ? this.ToolOf<Pickaxe>() : weapon;
+
+        if (!this.Cfg.FightMonsters || tool == null)
+        {
+            // pause: stand still and let the player deal with it
+            if (ignored)
+                return false;
+            this.StandStill(player);
+            this.Status = "Paused: monster nearby";
+            int paused = this.waited.GetValueOrDefault(target) + 1;
+            this.waited[target] = paused;
+            if (paused > 600)
+            {
+                this.ignoreUntil[target] = this.now + 900;
+                this.waited.Remove(target);
+            }
+            return true;
+        }
+
+        Vector2 at = target.GetBoundingBox().Center.ToVector2();
+        if (best <= Reach && spent <= GiveUpFight)
+        {
+            // hit it
+            this.StandStill(player);
+            player.CurrentToolIndex = player.Items.IndexOf(tool);
+            player.faceDirection(FaceTo(me, at));
+            this.Status = "Fighting";
+            player.lastClick = at;
+            if (tool is MeleeWeapon sword)
+                sword.leftClick(player);
+            else
+                player.BeginUsingTool();
+            this.fighting = true;
+            return true;
+        }
+        if (ignored || spent > GiveUpFight)
+            return false;
+
+        // not close enough yet
+        bool flyer = target.isGlider.Value;
+        if (!flyer)
+        {
+            this.Status = "Fighting";
+            if (player.controller == null || this.now - this.lastRepath > 20)
+            {
+                Point from = player.TilePoint, to = new((int)(at.X / 64), (int)(at.Y / 64));
+                Stack<Point>? path = this.FindPath(mine, from, to, 400);
+                this.lastRepath = this.now;
+                if (path != null && path.Count > 0)
+                {
+                    player.controller = new PathFindController(path, mine, player, to);
+                    return true;
+                }
+            }
+            else
+                return true;
+        }
+
+        // a flyer (bat, ghost, serpent...) swoops in on its own: hold still, face it, and hit when it is close
+        this.StandStill(player);
+        player.faceDirection(FaceTo(me, at));
+        this.Status = "Waiting for the monster";
+        int wait = this.waited.GetValueOrDefault(target) + 1;
+        this.waited[target] = wait;
+        if (wait > WaitForFlyer)
+        {
+            this.ignoreUntil[target] = this.now + 600;
+            this.waited.Remove(target);
+        }
+        return true;
+    }
+
+    private void StandStill(Farmer player)
+    {
+        if (this.holding && player.controller == null)
+            return;
+        this.holding = true;
+        player.controller = null;
+        player.Halt();
+        if (this.job != null)
+            this.job.Path = null;
+    }
+
+    private static int FaceTo(Vector2 from, Vector2 to)
+    {
+        Vector2 d = to - from;
+        if (Math.Abs(d.X) > Math.Abs(d.Y))
+            return d.X > 0 ? 1 : 3;
+        return d.Y > 0 ? 2 : 0;
+    }
+
+    private Item? Weapon()
+    {
+        MeleeWeapon? best = null;
+        int bestScore = int.MinValue;
+        foreach (Item? item in Game1.player.Items)
+        {
+            if (item is MeleeWeapon w && !w.isScythe())
+            {
+                int score = w.minDamage.Value + w.maxDamage.Value;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = w;
+                }
+            }
+        }
+        return best;
+    }
+
     // ---- choosing what to do ---------------------------------------------------------------------------------------
 
     private bool Wants(Kind kind, bool ladderKnown) => kind switch
@@ -370,15 +568,37 @@ internal class Miner
         Kind.Gem => this.Cfg.Gems,
         Kind.Boulder => this.Cfg.Boulders,
         Kind.Stone => this.Cfg.Stone || (this.Cfg.GoDown && !ladderKnown),   // stones hide the way down
-        Kind.Crate => this.Cfg.Crates,
+        Kind.Crate or Kind.Supply => this.Cfg.Crates,
         Kind.Forage => this.Cfg.Forage,
         _ => false
+    };
+
+    /// <summary>A small push in the order: forage and ore first, then gems, crates, boulders, plain stone.</summary>
+    private static int Bias(Kind kind) => kind switch
+    {
+        Kind.Forage or Kind.Ore => 0,
+        Kind.Gem => 1,
+        Kind.Crate or Kind.Supply => 3,
+        Kind.Boulder => 4,
+        _ => 5
+    };
+
+    /// <summary>What it costs to break something that stands in the way (in steps of walking).</summary>
+    private int Cost(Thing t) => t.Kind switch
+    {
+        Kind.Weeds or Kind.Twig => 3,
+        Kind.Stone => 4,
+        Kind.Ore or Kind.Gem or Kind.Forage => 5,
+        Kind.Crate or Kind.Supply => this.Cfg.Crates ? 6 : 12,   // not the crates the player switched off, unless they block
+        _ => 10
     };
 
     private static Kind? Classify(SObject o)
     {
         if (o is BreakableContainer)
             return Kind.Crate;
+        if (o.Name.Contains("SupplyCrate"))
+            return Kind.Supply;
         if (o.IsTwig())
             return Kind.Twig;
         if (o.IsWeeds())
@@ -396,122 +616,221 @@ internal class Miner
         return null;
     }
 
-    private record Thing(Kind Kind, Point Tile, ResourceClump? Clump, Point[] Footprint);
-
     private Job? Plan(MineShaft mine)
     {
         Farmer player = Game1.player;
         Point me = player.TilePoint;
-        bool ladderKnown = this.LadderKnown(mine);
-
-        var wanted = new List<Thing>();
-        var obstacles = new List<Thing>();
+        int w = mine.Map.DisplayWidth / 64, h = mine.Map.DisplayHeight / 64;
+        List<Point> ladders = this.Ladders(mine, w, h).ToList();
+        bool ladderKnown = ladders.Count > 0;
         bool haveAxe = this.ToolSlot<Axe>() >= 0;
+        int pick = this.ToolOf<Pickaxe>() is Pickaxe pa ? pa.UpgradeLevel : 0;
 
+        // everything on the floor, whole floor: no radius
+        var things = new Dictionary<Point, Thing>();
         foreach (var pair in mine.Objects.Pairs)
         {
             Point tile = new((int)pair.Key.X, (int)pair.Key.Y);
             if (this.skip.Contains(tile) || pair.Value == null)
                 continue;
             Kind? kind = Classify(pair.Value);
-            if (kind == null)
+            if (kind == null || (kind == Kind.Twig && !haveAxe))
                 continue;
-            var thing = new Thing(kind.Value, tile, null, new[] { tile });
-            if (this.Wants(kind.Value, ladderKnown))
-                wanted.Add(thing);
-            else if (kind != Kind.Twig || haveAxe)
-                obstacles.Add(thing);
+            things[tile] = new Thing(kind.Value, tile, null, new[] { tile });
         }
         foreach (ResourceClump clump in mine.resourceClumps)
         {
             Point tile = new((int)clump.Tile.X, (int)clump.Tile.Y);
-            if (this.skip.Contains(tile))
-                continue;
+            int id = clump.parentSheetIndex.Value;
+            if (this.skip.Contains(tile) || id is 600 or 602 || (id == 622 && pick < 3) || (id == 672 && pick < 2))
+                continue;   // stumps and logs need an axe; the big meteorite and boulder need a stronger pickaxe
             var foot = new List<Point>();
             for (int x = 0; x < clump.width.Value; x++)
                 for (int y = 0; y < clump.height.Value; y++)
                     foot.Add(new Point(tile.X + x, tile.Y + y));
-            if (clump.parentSheetIndex.Value is 600 or 602)
-                continue;   // stumps and logs need an axe; they are not mined
             var thing = new Thing(Kind.Boulder, tile, clump, foot.ToArray());
-            if (this.Cfg.Boulders)
-                wanted.Add(thing);
+            foreach (Point f in foot)
+                things[f] = thing;
         }
 
-        // 1. the nearest wanted thing which can be reached
-        foreach (Thing t in wanted.OrderBy(t => Distance(me, t.Tile)).Take(Look))
+        var wanted = things.Values.Distinct().Where(t => this.Wants(t.Kind, ladderKnown)).ToList();
+        var ladderThings = this.Cfg.GoDown
+            ? ladders.Where(l => !this.skip.Contains(l)).Select(l => new Thing(Kind.Stone, l, null, new[] { l })).ToList()
+            : new List<Thing>();
+
+        // wanted things first; the ladder only when none of them can be reached at all
+        foreach (var (goals, label, ladder) in new[] { (wanted, "", false), (ladderThings, "Going down", true) })
         {
-            Job? j = this.JobFor(mine, me, t, "Mining " + Name(t.Kind));
+            if (goals.Count == 0)
+                continue;
+            Job? j = this.Choose(mine, me, w, h, things, goals, label, ladder);
             if (j != null)
                 return j;
-        }
-
-        // 2. wanted things exist but something is in the way: break the obstacle which leads toward the nearest of them
-        if (wanted.Count > 0)
-        {
-            Point goal = wanted.OrderBy(t => Distance(me, t.Tile)).First().Tile;
-            Job? best = null;
-            int bestScore = int.MaxValue;
-            foreach (Thing t in obstacles.OrderBy(t => Distance(t.Tile, goal)).Take(Look))
-            {
-                Job? j = this.JobFor(mine, me, t, "Clearing the way");
-                if (j == null)
-                    continue;
-                int score = (j.Path?.Count ?? 0) + 2 * Distance(t.Tile, goal) + Penalty(t.Kind);
-                if (score < bestScore)
-                {
-                    bestScore = score;
-                    best = j;
-                }
-            }
-            return best;
-        }
-
-        // 3. nothing wanted is left: go down, if asked to
-        if (this.Cfg.GoDown && ladderKnown)
-        {
-            foreach (Point ladder in this.Ladders(mine).OrderBy(l => Distance(me, l)))
-            {
-                Job? j = this.JobFor(mine, me, new Thing(Kind.Stone, ladder, null, new[] { ladder }), "Going down");
-                if (j != null)
-                {
-                    j.Ladder = true;
-                    return j;
-                }
-            }
         }
         return null;
     }
 
-    private Job? JobFor(MineShaft mine, Point me, Thing t, string label)
+    /// <summary>Walk the whole floor once (cheapest steps first) and take the cheapest goal. If every goal is walled in by
+    /// breakable things, take the first one of those on the cheapest route.</summary>
+    private Job? Choose(MineShaft mine, Point me, int w, int h, Dictionary<Point, Thing> things, List<Thing> goals, string label, bool ladder)
     {
-        var around = new List<Point>();
+        // pass 1: only free tiles
+        int[] free = this.Walk(mine, me, w, h, things, false, out _);
+        var options = new List<(int Cost, Thing Thing, Point Stand)>();
+        foreach (Thing t in goals)
+        {
+            foreach (Point stand in Around(t))
+            {
+                if (!InMap(stand, w, h) || free[stand.Y * w + stand.X] == int.MaxValue)
+                    continue;
+                options.Add((free[stand.Y * w + stand.X] + (ladder ? 0 : Bias(t.Kind)), t, stand));
+            }
+        }
+        int tried = 0;
+        foreach (var o in options.OrderBy(o => o.Cost))
+        {
+            if (++tried > 6)
+                break;   // each try is a real path search; a few are enough
+            Stack<Point>? path = o.Stand == me ? new Stack<Point>() : this.FindPath(mine, me, o.Stand);
+            if (path == null)
+                continue;
+            Point tile = o.Thing.Footprint.OrderBy(f => Math.Abs(f.X - o.Stand.X) + Math.Abs(f.Y - o.Stand.Y)).First();
+            return new Job
+            {
+                Kind = o.Thing.Kind, Tile = tile, Stand = o.Stand, Path = path, Clump = o.Thing.Clump, Ladder = ladder,
+                Label = ladder ? label : "Mining " + Name(o.Thing.Kind)
+            };
+        }
+
+        // pass 2: things may be walked through if they are broken first
+        int[] cost = this.Walk(mine, me, w, h, things, true, out Point[] parent);
+        Thing? bestGoal = null;
+        Point bestStand = default;
+        int bestCost = int.MaxValue;
+        foreach (Thing t in goals)
+        {
+            foreach (Point stand in Around(t))
+            {
+                if (!InMap(stand, w, h))
+                    continue;
+                int c = cost[stand.Y * w + stand.X];
+                if (c != int.MaxValue && c + (ladder ? 0 : Bias(t.Kind)) < bestCost)
+                {
+                    bestCost = c + (ladder ? 0 : Bias(t.Kind));
+                    bestGoal = t;
+                    bestStand = stand;
+                }
+            }
+        }
+        if (bestGoal == null)
+            return null;
+
+        // follow the route back from the goal to me and pick the obstacle nearest to me
+        var route = new List<Point>();
+        for (Point p = bestStand; ; p = parent[p.Y * w + p.X])
+        {
+            route.Add(p);
+            if (p == me)
+                break;
+            if (route.Count > w * h)
+                return null;
+        }
+        route.Reverse();
+        for (int i = 1; i < route.Count; i++)
+        {
+            if (!things.TryGetValue(route[i], out Thing? block) || block == bestGoal)
+                continue;
+            Point stand = route[i - 1];
+            Stack<Point>? path = stand == me ? new Stack<Point>() : this.FindPath(mine, me, stand);
+            if (path == null)
+                return null;
+            return new Job { Kind = block.Kind, Tile = route[i], Stand = stand, Path = path, Clump = block.Clump, Label = "Clearing the way" };
+        }
+
+        // the goal itself is the first thing in the way
+        return null;
+    }
+
+    private static IEnumerable<Point> Around(Thing t)
+    {
         foreach (Point f in t.Footprint)
         {
             foreach (Point d in new[] { new Point(0, -1), new Point(1, 0), new Point(0, 1), new Point(-1, 0) })
             {
                 Point s = new(f.X + d.X, f.Y + d.Y);
-                if (!t.Footprint.Contains(s) && !around.Contains(s))
-                    around.Add(s);
+                if (!t.Footprint.Contains(s))
+                    yield return s;
             }
         }
-
-        foreach (Point stand in around.OrderBy(s => Distance(me, s)).Take(3))
-        {
-            Stack<Point>? path = stand == me ? new Stack<Point>() : this.FindPath(mine, me, stand);
-            if (path == null)
-                continue;
-            Point tile = t.Footprint.OrderBy(f => Distance(stand, f)).First();
-            return new Job { Kind = t.Kind, Tile = tile, Stand = stand, Path = path, Clump = t.Clump, Label = label };
-        }
-        return null;
     }
 
-    private Stack<Point>? FindPath(MineShaft mine, Point from, Point to)
+    private static bool InMap(Point p, int w, int h) => p.X >= 0 && p.Y >= 0 && p.X < w && p.Y < h;
+
+    /// <summary>Cheapest cost from <paramref name="me"/> to every tile. A free tile costs 1. With <paramref name="breakThrough"/>
+    /// a breakable thing can be entered too, at the price of breaking it.</summary>
+    private int[] Walk(MineShaft mine, Point me, int w, int h, Dictionary<Point, Thing> things, bool breakThrough, out Point[] parent)
+    {
+        var cost = new int[w * h];
+        parent = new Point[w * h];
+        Array.Fill(cost, int.MaxValue);
+        var queue = new PriorityQueue<Point, int>();
+        cost[me.Y * w + me.X] = 0;
+        parent[me.Y * w + me.X] = me;
+        queue.Enqueue(me, 0);
+        Point[] steps = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
+        var freeCache = new Dictionary<Point, bool>();
+
+        while (queue.TryDequeue(out Point at, out int soFar))
+        {
+            if (soFar > cost[at.Y * w + at.X])
+                continue;
+            // a thing is a dead end for a free walk, and when broken through it is entered but not left through a second one
+            foreach (Point s in steps)
+            {
+                Point next = new(at.X + s.X, at.Y + s.Y);
+                if (!InMap(next, w, h))
+                    continue;
+                int step;
+                if (things.TryGetValue(next, out Thing? t))
+                {
+                    if (!breakThrough || this.skip.Contains(next))
+                        continue;
+                    step = this.Cost(t);
+                }
+                else
+                {
+                    if (!freeCache.TryGetValue(next, out bool open))
+                        freeCache[next] = open = IsFree(mine, next);
+                    if (!open)
+                        continue;
+                    step = 1;
+                }
+                int total = soFar + step;
+                if (total < cost[next.Y * w + next.X])
+                {
+                    cost[next.Y * w + next.X] = total;
+                    parent[next.Y * w + next.X] = at;
+                    queue.Enqueue(next, total);
+                }
+            }
+        }
+        return cost;
+    }
+
+    private static bool IsFree(MineShaft mine, Point p)
+    {
+        if (!mine.isTilePassable(new Location(p.X, p.Y), Game1.viewport))
+            return false;
+        if (mine.Objects.TryGetValue(new Vector2(p.X, p.Y), out SObject? o) && o != null && !o.isPassable())
+            return false;
+        return true;
+    }
+
+    private Stack<Point>? FindPath(MineShaft mine, Point from, Point to, int limit = PathLimit)
     {
         try
         {
-            return PathFindController.findPath(from, to, PathFindController.isAtEndPoint, mine, Game1.player, PathLimit);
+            return PathFindController.findPath(from, to, PathFindController.isAtEndPoint, mine, Game1.player, limit);
         }
         catch
         {
@@ -521,9 +840,8 @@ internal class Miner
 
     // ---- ladders ---------------------------------------------------------------------------------------------------
 
-    private IEnumerable<Point> Ladders(MineShaft mine)
+    private IEnumerable<Point> Ladders(MineShaft mine, int width, int height)
     {
-        int width = mine.Map.DisplayWidth / 64, height = mine.Map.DisplayHeight / 64;
         for (int x = 0; x < width; x++)
         {
             for (int y = 0; y < height; y++)
@@ -535,9 +853,7 @@ internal class Miner
         }
     }
 
-    private bool LadderKnown(MineShaft mine) => this.Ladders(mine).Any();
-
-    // ---- eating and monsters --------------------------------------------------------------------------------------
+    // ---- eating ----------------------------------------------------------------------------------------------------
 
     private bool NeedsFood()
     {
@@ -546,69 +862,73 @@ internal class Miner
         return p.health < p.maxHealth * line || p.Stamina < p.MaxStamina * line;
     }
 
-    private bool TryEat()
+    private static bool IsFood(Item? item) =>
+        item is SObject food && food.Edibility > 0 && food.QualifiedItemId != "(O)434" && food.Category != SObject.artisanGoodsCategory;
+
+    private bool HasFood() => Game1.player.Items.Any(IsFood);
+
+    /// <summary>Eats the way the Auto Eat mod does: Farmer.eatObject on the food itself, no toolbar switching. The cheapest food per
+    /// point of edibility goes first, and the stack is reduced only when the farmer really started eating.</summary>
+    private bool TryEat(Farmer p)
     {
-        Farmer p = Game1.player;
-        int best = -1, bestScore = int.MinValue;
-        for (int i = 0; i < p.Items.Count; i++)
-        {
-            if (p.Items[i] is not SObject food || food.Edibility <= 0 || food.QualifiedItemId == "(O)434" || food.Category == SObject.artisanGoodsCategory)
-                continue;
-            int score = food.Edibility + (food.Category == SObject.CookingCategory ? 1000 : 0);   // cooked food first, then the strongest
-            if (score > bestScore)
-            {
-                bestScore = score;
-                best = i;
-            }
-        }
-        if (best < 0)
+        SObject? food = p.Items.OfType<SObject>().Where(IsFood)
+            .OrderBy(f => (double)f.salePrice() / f.Edibility)
+            .FirstOrDefault();
+        if (food == null)
             return false;
 
         p.controller = null;
-        p.Halt();
+        this.holding = false;
         if (this.job != null)
             this.job.Path = null;
-        p.CurrentToolIndex = best;
-        p.eatHeldObject();
-        this.eating = true;
-        return true;
-    }
-
-    private bool MonsterNear(MineShaft mine)
-    {
-        Vector2 me = Game1.player.Position;
-        foreach (NPC npc in mine.characters)
+        int facing = p.FacingDirection;
+        int tool = p.CurrentToolIndex;
+        p.eatObject(food);
+        if (!p.isEating)
         {
-            if (npc is Monster m && !m.IsInvisible && Vector2.Distance(m.Position, me) < 64 * 4)
-                return true;
+            // the game refused (a food or drink already working, say): try again later
+            p.CurrentToolIndex = tool;
+            return false;
         }
-        return false;
+        food.Stack--;
+        if (food.Stack <= 0)
+            p.removeItemFromInventory(food);
+        p.FacingDirection = facing;
+        p.CurrentToolIndex = tool;
+        return true;
     }
 
     // ---- small helpers ---------------------------------------------------------------------------------------------
 
-    private int ToolSlot<T>() where T : Tool => this.ToolSlot(typeof(T));
+    /// <summary>The right tool for the job. A crate or barrel goes to a sword; a supply crate, stone, weeds and boulders to the
+    /// pickaxe; a twig to the axe.</summary>
+    private Item? ToolFor(Kind kind) => kind switch
+    {
+        Kind.Crate => this.Weapon() ?? this.ToolOf<Pickaxe>(),
+        Kind.Twig => this.ToolOf<Axe>(),
+        _ => this.ToolOf<Pickaxe>()
+    };
 
-    private int ToolSlot(Type type)
+    private T? ToolOf<T>() where T : Tool
+    {
+        foreach (Item? item in Game1.player.Items)
+        {
+            if (item is T t)
+                return t;
+        }
+        return null;
+    }
+
+    private int ToolSlot<T>() where T : Tool
     {
         IList<Item> items = Game1.player.Items;
         for (int i = 0; i < items.Count; i++)
         {
-            if (items[i] != null && type.IsInstanceOfType(items[i]))
+            if (items[i] is T)
                 return i;
         }
         return -1;
     }
-
-    /// <summary>Between two things that block the way, break the plain one first (not the crate the player switched off).</summary>
-    private static int Penalty(Kind kind) => kind switch
-    {
-        Kind.Stone or Kind.Twig or Kind.Weeds => 0,
-        Kind.Ore or Kind.Gem or Kind.Boulder => 6,
-        _ => 14
-    };
-
-    private static int Distance(Point a, Point b) => Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y);
 
     private static int DirectionTo(Point from, Point to)
     {
@@ -624,7 +944,7 @@ internal class Miner
         Kind.Gem => "a gem stone",
         Kind.Boulder => "a boulder",
         Kind.Stone => "stone",
-        Kind.Crate => "a crate",
+        Kind.Crate or Kind.Supply => "a crate",
         Kind.Forage => "forage",
         Kind.Weeds => "weeds",
         _ => "something"

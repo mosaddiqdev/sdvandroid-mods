@@ -25,6 +25,7 @@ internal class ModConfig
     // help
     public bool EatWhenLow { get; set; } = true;
     public int EatAt { get; set; } = 40;
-    public bool PauseNearMonsters { get; set; } = true;
+    /// <summary>On: hit monsters which come close. Off: stand still until the player has dealt with them.</summary>
+    public bool FightMonsters { get; set; } = true;
     public bool GoDown { get; set; }
 }

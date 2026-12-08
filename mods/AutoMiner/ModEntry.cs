@@ -84,7 +84,7 @@ public class ModEntry : Mod
             this.config.EatAt = new[] { 25, 40, 60 }[i];
             this.Save();
         }),
-        this.Switch("Pause near monsters", () => this.config.PauseNearMonsters, v => this.config.PauseNearMonsters = v),
+        this.Switch("Fight monsters", () => this.config.FightMonsters, v => this.config.FightMonsters = v),
         this.Switch("Go down when done", () => this.config.GoDown, v => this.config.GoDown = v)
     };
 
@@ -178,7 +178,7 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Forage, v => this.config.Forage = v, () => "Pick up forage");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.EatWhenLow, v => this.config.EatWhenLow = v, () => "Eat food when low");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.EatAt, v => this.config.EatAt = v, () => "Eat below", min: 10, max: 90, interval: 5, formatValue: v => v + "%");
-        gmcm.AddBoolOption(this.ModManifest, () => this.config.PauseNearMonsters, v => this.config.PauseNearMonsters = v, () => "Pause near monsters");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.FightMonsters, v => this.config.FightMonsters = v, () => "Fight monsters", () => "On: hit monsters that come close, with your best sword. Off: wait until you have dealt with them.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.GoDown, v => this.config.GoDown = v, () => "Go down when done",
             () => "Takes the ladder or shaft when there is nothing left to mine. Plain stone is mined too, until the ladder shows.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v, () => "Button: left-right", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
