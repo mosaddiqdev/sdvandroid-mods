@@ -120,6 +120,7 @@ public class ModEntry : Mod
                 this.config.StopTime = StopTimes[i];
                 this.Save();
             }));
+            rows.Add(this.Switch("Show button on screen", () => this.config.ShowButton, v => this.config.ShowButton = v));
         }
         return rows;
     }
@@ -163,6 +164,19 @@ public class ModEntry : Mod
                 this.open = !this.open;
             return;
         }
+        if (e.Button == this.config.StartKey && e.Button != SButton.None)
+        {
+            if (Game1.keyboardDispatcher?.Subscriber != null || Game1.chatBox?.isActive() == true)
+                return;   // typing
+            if (this.miner.Running)
+                this.miner.Stop("Stopped.");
+            else if (Context.IsPlayerFree)
+            {
+                this.miner.Start();
+                this.open = false;
+            }
+            return;
+        }
         if (e.Button != SButton.MouseLeft)
             return;
 
@@ -203,9 +217,11 @@ public class ModEntry : Mod
 
         gmcm.Register(this.ModManifest, () => this.config = new ModConfig(), this.Save);
         gmcm.AddBoolOption(this.ModManifest, () => this.config.ShowButton, v => this.config.ShowButton = v,
-            () => "Show button on screen", () => "Off = no button; use the key below. On a phone with no keyboard, leave this on.");
+            () => "Show button on screen", () => "Off = no button; use the keys below. On a phone with no keyboard, turn this on (or use the Custom Keys mod to press the keys).");
         gmcm.AddKeybind(this.ModManifest, () => this.config.OpenKey, v => this.config.OpenKey = v,
             () => "Open key", () => "Opens the panel, or stops the miner while it works. Default N, which the game does not use. None = off.");
+        gmcm.AddKeybind(this.ModManifest, () => this.config.StartKey, v => this.config.StartKey = v,
+            () => "Start / stop key", () => "Starts Autopilot at once with your saved settings, or stops it. Default K, which the game does not use. None = off.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Ores, v => this.config.Ores = v, () => "Mine ores");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Gems, v => this.config.Gems = v, () => "Mine gems and geodes");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Boulders, v => this.config.Boulders = v, () => "Mine boulders");

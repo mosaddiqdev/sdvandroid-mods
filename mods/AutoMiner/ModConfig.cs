@@ -4,10 +4,13 @@ namespace AutoMiner;
 
 internal class ModConfig
 {
-    public bool ShowButton { get; set; } = true;
+    public bool ShowButton { get; set; } = false;
 
     /// <summary>One key which opens the panel, or stops the miner while it runs. N is not used by the game's own controls.</summary>
     public SButton OpenKey { get; set; } = SButton.N;
+
+    /// <summary>One key which starts the miner with the saved settings, or stops it. K is not used by the game's own controls.</summary>
+    public SButton StartKey { get; set; } = SButton.K;
 
     public int ButtonX { get; set; } = 2;
     public int ButtonY { get; set; } = 46;

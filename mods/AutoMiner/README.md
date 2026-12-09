@@ -31,3 +31,8 @@ Not tested on a phone yet.
 3. Only then, if **Take the ladder when done** is on: the shaft or ladder if one is showing; if not, every stone and rock is broken (nearest first) until one shows up. This comes last because the way down is often under an ore or rock that was broken anyway.
 
 **Forage and crystals** also picks up what the caves leave on the floor: quartz, earth crystals, frozen tears, fire quartz, mushrooms, dinosaur eggs.
+
+## Keys
+- **K** starts Autopilot at once with your saved settings, or stops it.
+- **N** opens the panel (or stops it while it works).
+- Both can be changed in Generic Mod Config Menu. The on-screen button is off by default; turn it on in the Safety page.
