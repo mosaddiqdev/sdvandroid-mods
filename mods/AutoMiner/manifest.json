@@ -1,7 +1,7 @@
 {
   "Name": "Spellbound",
   "Author": "You",
-  "Version": "1.5.1",
+  "Version": "1.5.2",
   "Description": "One tap in the mines: the farmer walks to ores, gems, boulders and more, mines them, eats food when health is low, clears what blocks the way, and can take the ladder down.",
   "UniqueID": "You.AutoMiner",
   "EntryDll": "AutoMiner.dll",

@@ -82,6 +82,7 @@ internal class Miner
     private readonly Dictionary<Monster, int> ignoreUntil = new();
     private int fallWait;
     private string hint = "";
+    private readonly Dictionary<Point, bool> freeMemo = new();   // walkable tiles, for one planning round
     private readonly Dictionary<Monster, int> waited = new();
     private int lastRepath;
 
@@ -811,6 +812,7 @@ internal class Miner
 
     private Job? Plan(GameLocation mine)
     {
+        this.freeMemo.Clear();
         Farmer player = Game1.player;
         Point me = player.TilePoint;
         int w = mine.Map.DisplayWidth / 64, h = mine.Map.DisplayHeight / 64;
@@ -927,6 +929,7 @@ internal class Miner
         }
 
         var wanted = things.Values.Distinct().Where(t => this.Wants(t.Kind, ladderKnown)).Concat(extra).ToList();
+        this.log($"Plan: {wanted.Count} wanted things on the map");
         var ladderThings = this.Cfg.GoDown
             ? ladders.Where(l => !this.skip.Contains(l)).Select(l => new Thing(Kind.Stone, l, null, new[] { l })).ToList()
             : new List<Thing>();
@@ -942,6 +945,8 @@ internal class Miner
             if (j != null)
                 return j;
         }
+        if (wanted.Count > 0 && this.hint.Length == 0)
+            this.hint = $" Found {wanted.Count} things to do, but there is no way to walk to any of them.";
         return null;
     }
 
@@ -1053,7 +1058,7 @@ internal class Miner
         parent[me.Y * w + me.X] = me;
         queue.Enqueue(me, 0);
         Point[] steps = { new(0, -1), new(1, 0), new(0, 1), new(-1, 0) };
-        var freeCache = new Dictionary<Point, bool>();
+        var freeCache = this.freeMemo;
 
         while (queue.TryDequeue(out Point at, out int soFar))
         {
@@ -1092,13 +1097,21 @@ internal class Miner
         return cost;
     }
 
+    /// <summary>Whether the farmer can stand on the tile. This is exactly the question the game's own path finder asks (the same box,
+    /// the same collision call), so a tile counted as free here is one the farmer can really walk to. Checking tile flags and
+    /// terrain features by hand missed things (outdoors especially) and made whole forests look walled in.</summary>
     private static bool IsFree(GameLocation mine, Point p)
     {
-        if (!mine.isTilePassable(new Location(p.X, p.Y), Game1.viewport) || mine.isWaterTile(p.X, p.Y))
+        if (mine.isWaterTile(p.X, p.Y))
             return false;
-        // objects, furniture, buildings and terrain features (trees, bushes) block; crops and grass do not
-        const CollisionMask solid = CollisionMask.Objects | CollisionMask.Furniture | CollisionMask.Buildings | CollisionMask.TerrainFeatures | CollisionMask.LocationSpecific;
-        return !mine.IsTileBlockedBy(new Vector2(p.X, p.Y), solid, CollisionMask.None);
+        try
+        {
+            return !mine.isCollidingPosition(new Microsoft.Xna.Framework.Rectangle(p.X * 64 + 1, p.Y * 64 + 1, 62, 62), Game1.viewport, true, 0, false, Game1.player, true, false, false, false);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     private Stack<Point>? FindPath(GameLocation mine, Point from, Point to, int limit = PathLimit)
