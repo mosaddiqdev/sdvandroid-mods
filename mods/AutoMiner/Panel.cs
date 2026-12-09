@@ -12,6 +12,7 @@ internal record SectionRow(string Text) : Row;
 internal record SegRow(string Label, string[] Options, int Selected, Action<int> Pick) : Row;
 internal record SwitchRow(string Label, bool On, Action Toggle) : Row;
 internal record ButtonRow(string Label, Action Tap) : Row;
+internal record StepRow(string Label, string Value, Action Less, Action More) : Row;
 
 /// <summary>
 /// One panel docked at the left edge, drawn like the game's own menus: the wooden frame, parchment colours, brown text,
@@ -81,6 +82,18 @@ internal class Panel
                     Ui.Text(b, new Rectangle(inner.X, y, inner.Width - 52, h), sw.Label, Theme.Text);
                     Ui.Check(b, inner.Right - 36, y + (h - 36) / 2, sw.On);
                     this.hits.Add((band, sw.Toggle));
+                    break;
+
+                case StepRow st:
+                    Ui.Text(b, new Rectangle(inner.X, y, LabelWidth + 40, h), st.Label, Theme.Text);
+                    int bx = inner.Right - 200;
+                    var less = new Rectangle(bx, y + 4, 56, h - 8);
+                    var more = new Rectangle(inner.Right - 56, y + 4, 56, h - 8);
+                    Ui.Button(b, less, "-");
+                    Ui.Text(b, new Rectangle(bx + 56, y, 88, h), st.Value, Theme.Text, bold: true, center: true);
+                    Ui.Button(b, more, "+");
+                    this.hits.Add((less, st.Less));
+                    this.hits.Add((more, st.More));
                     break;
 
                 case ButtonRow btn:

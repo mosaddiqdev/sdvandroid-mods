@@ -63,6 +63,12 @@ public class ModEntry : Mod
 
     private int page;
 
+    private void Wait(int by)
+    {
+        this.config.WaitTicks = Math.Clamp(this.config.WaitTicks + by, 0, 120);
+        this.Save();
+    }
+
     private List<Row> Rows()
     {
         var rows = new List<Row>
@@ -90,6 +96,7 @@ public class ModEntry : Mod
             rows.Add(this.Switch("Crates and barrels", () => this.config.Crates, v => this.config.Crates = v));
             rows.Add(this.Switch("Forage", () => this.config.Forage, v => this.config.Forage = v));
             rows.Add(this.Switch("Take the ladder when done", () => this.config.GoDown, v => this.config.GoDown = v));
+            rows.Add(new StepRow("Wait (debug)", this.config.WaitTicks + " ticks", () => this.Wait(-5), () => this.Wait(5)));
         }
         else if (this.page == 1)
         {
@@ -219,6 +226,7 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.FightMonsters, v => this.config.FightMonsters = v, () => "Fight monsters", () => "On: hit monsters that come close, with your best sword. Off: wait until you have dealt with them.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.GoDown, v => this.config.GoDown = v, () => "Take the ladder when done",
             () => "Takes the ladder or shaft when there is nothing left to mine. Plain stone is mined too, until the ladder shows.");
+        gmcm.AddNumberOption(this.ModManifest, () => this.config.WaitTicks, v => this.config.WaitTicks = v, () => "Wait after breaking (debug)", () => "Game ticks to stand still after breaking something so its drops can be picked up. 60 = one second.", min: 0, max: 120, interval: 5);
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v, () => "Button: left-right", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v, () => "Button: up-down", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
     }

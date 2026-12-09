@@ -38,4 +38,7 @@ internal class ModConfig
     /// <summary>On: hit monsters which come close. Off: stand still until the player has dealt with them.</summary>
     public bool FightMonsters { get; set; } = true;
     public bool GoDown { get; set; }
+
+    /// <summary>Debug: how many game ticks (60 = one second) to stand still after breaking something, so its drops can be picked up.</summary>
+    public int WaitTicks { get; set; } = 30;
 }

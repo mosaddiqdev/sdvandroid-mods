@@ -368,7 +368,7 @@ internal class Miner
             this.cooldown--;
             return;
         }
-        if (this.job == null && this.now < this.collectUntil && LootTiles(mine, InReach).Any())
+        if (this.job == null && this.now < this.collectUntil)
         {
             this.Status = "Collecting";
             return;
@@ -520,10 +520,10 @@ internal class Miner
         if (!this.StillThere(mine, j))
         {
             // it broke. What it dropped starts flying into the backpack by itself after 600 ms (the game's own timer, 36 ticks), so
-            // stand still only while there is something in reach to collect, and at most 45 ticks. A felled tree is different: it
+            // stand still for the number of ticks set in the debug option (60 = one second). A felled tree is different: it
             // keeps falling, so go on at once.
             if (j.Kind != Kind.Tree)
-                this.collectUntil = this.now + 45;
+                this.collectUntil = this.now + Math.Max(0, this.Cfg.WaitTicks);
             this.job = null;
             return;
         }
