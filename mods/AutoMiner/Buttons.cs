@@ -14,7 +14,6 @@ internal static class Buttons
     private static readonly Color Highlight = new(247, 184, 9);
     private static readonly Color Face = new(220, 123, 6);
     private static readonly Color Side = new(138, 65, 10);
-    private static readonly Color Lip = new(178, 79, 0);
     private static readonly Color LipDark = new(155, 74, 27);
     private static readonly Color Shadow = new(91, 43, 41);
 
@@ -84,12 +83,11 @@ internal static class Buttons
         Fill(w - 2, 3, 1, h - 6, Side);
         Fill(0, 3, 1, h - 6, Shadow);
         Fill(w - 1, 3, 1, h - 6, Shadow);
-        Fill(2, 2, inner, h - 5, Face);
+        Fill(2, 2, inner, h - 4, Face);   // the face runs down to the one dark line at the bottom
         Fill(1, h - 3, 1, 1, Side);
         Fill(w - 2, h - 3, 1, 1, Side);
-        Fill(2, h - 3, inner, 1, Lip);
-        Fill(1, h - 2, 1, 1, Lip);
-        Fill(w - 2, h - 2, 1, 1, Lip);
+        Fill(1, h - 2, 1, 1, LipDark);
+        Fill(w - 2, h - 2, 1, 1, LipDark);
         Fill(2, h - 2, inner, 1, LipDark);
         Fill(2, h - 1, inner, 1, Shadow);
     }
