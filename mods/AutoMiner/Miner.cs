@@ -80,7 +80,7 @@ internal class Miner
     private readonly HashSet<Point> skip = new();
     private readonly Dictionary<Monster, int> fightTicks = new();
     private readonly Dictionary<Monster, int> ignoreUntil = new();
-    private int fallWait;
+    private int fallWait, collectUntil;
     private string hint = "";
     private readonly Dictionary<Point, bool> freeMemo = new();   // walkable tiles, for one planning round
     private readonly Dictionary<Monster, int> waited = new();
@@ -368,6 +368,11 @@ internal class Miner
             this.cooldown--;
             return;
         }
+        if (this.job == null && this.now < this.collectUntil && LootTiles(mine, InReach).Any())
+        {
+            this.Status = "Collecting";
+            return;
+        }
 
         // 4 and 5. the job in hand, or a new one
         if (this.job == null)
@@ -514,13 +519,11 @@ internal class Miner
             return;
         if (!this.StillThere(mine, j))
         {
-            // it broke. What it dropped lands next to the farmer and flies into the backpack by itself, so stand still for a second
-            // (60 game ticks) instead of walking after it. A felled tree is different: it keeps falling, so go on at once.
+            // it broke. What it dropped starts flying into the backpack by itself after 600 ms (the game's own timer, 36 ticks), so
+            // stand still only while there is something in reach to collect, and at most 45 ticks. A felled tree is different: it
+            // keeps falling, so go on at once.
             if (j.Kind != Kind.Tree)
-            {
-                this.cooldown = 60;
-                this.Status = "Collecting";
-            }
+                this.collectUntil = this.now + 45;
             this.job = null;
             return;
         }
@@ -552,9 +555,8 @@ internal class Miner
     }
 
     /// <summary>Items lying on the ground (wood from a felled tree, drops of monsters and so on): their tile, if the chunk is on the map.</summary>
-    private static IEnumerable<Point> LootTiles(GameLocation mine, bool farOnly = false)
+    private static IEnumerable<Point> LootTiles(GameLocation mine, Func<Vector2, bool>? only = null)
     {
-        Point here = Game1.player.TilePoint;
         foreach (Debris d in mine.debris)
         {
             if (d.item == null && string.IsNullOrEmpty(d.itemId.Value))
@@ -562,12 +564,20 @@ internal class Miner
             if (d.Chunks.Count == 0)
                 continue;
             Vector2 p = d.Chunks[0].position.Value;
-            var tile = new Point((int)(p.X / 64), (int)(p.Y / 64));
-            // within about two tiles the game pulls items in by itself (its magnet), so they are not walked to
-            if (farOnly && Math.Max(Math.Abs(tile.X - here.X), Math.Abs(tile.Y - here.Y)) <= 2)
+            if (only != null && !only(p))
                 continue;
-            yield return tile;
+            yield return new Point((int)(p.X / 64), (int)(p.Y / 64));
         }
+    }
+
+    /// <summary>The game's own test (Debris.playerInRange): an item within the farmer's magnetic radius (128 pixels, more with a
+    /// magnet ring) in both directions is pulled in by itself.</summary>
+    private static bool InReach(Vector2 chunk)
+    {
+        Farmer f = Game1.player;
+        Point at = f.StandingPixel;
+        int r = f.GetAppliedMagneticRadius() - 8;
+        return Math.Abs(chunk.X + 32 - at.X) <= r && Math.Abs(chunk.Y + 32 - at.Y) <= r;
     }
 
     private bool StillThere(GameLocation mine, Job j)
@@ -911,7 +921,7 @@ internal class Miner
 
         // crops which are dry; with an empty can, the water to refill it
         var extra = new List<Thing>();
-        foreach (Point lt in LootTiles(mine, farOnly: true).Distinct())
+        foreach (Point lt in LootTiles(mine, p => !InReach(p)).Distinct())
             if (!this.skip.Contains(lt) && InMap(lt, w, h))
                 extra.Add(new Thing(Kind.Loot, lt, null, new[] { lt }));
         if (this.Cfg.Water && this.ToolOf<WateringCan>() is WateringCan can)
