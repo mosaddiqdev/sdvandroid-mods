@@ -360,6 +360,8 @@ internal class Miner
             return;
         }
         this.stuck = 0;
+        if (this.job != null || !TreeFalling(mine))
+            this.fallWait = 0;
 
         if (this.cooldown > 0)
         {
@@ -370,19 +372,16 @@ internal class Miner
         // 4 and 5. the job in hand, or a new one
         if (this.job == null)
         {
-            // a felled tree drops its wood only when it has finished falling, about 4 tiles to the side: wait for it, then fetch it
-            if (TreeFalling(mine))
-            {
-                this.Status = "Waiting for the tree to fall";
-                this.fallWait++;
-                if (this.fallWait < 600)
-                    return;
-            }
-            else
-                this.fallWait = 0;
             this.job = this.Plan(mine);
             if (this.job == null)
             {
+                // a felled tree turns into a stump and drops its wood (about 4 tiles to the side) only when it has finished falling.
+                // Other work goes first; only when there is none is it worth waiting for.
+                if (TreeFalling(mine) && ++this.fallWait < 600)
+                {
+                    this.Status = "Waiting for the tree to fall";
+                    return;
+                }
                 this.cooldown = 30;
                 this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down." : "Nothing left to do here." + this.hint + "");
                 return;
@@ -515,7 +514,14 @@ internal class Miner
             return;
         if (!this.StillThere(mine, j))
         {
-            this.job = null;   // it broke; whatever it dropped lands next to the farmer and is picked up
+            // it broke. What it dropped lands next to the farmer and flies into the backpack by itself, so stand still for a second
+            // (60 game ticks) instead of walking after it. A felled tree is different: it keeps falling, so go on at once.
+            if (j.Kind != Kind.Tree)
+            {
+                this.cooldown = 60;
+                this.Status = "Collecting";
+            }
+            this.job = null;
             return;
         }
         if (!this.sawUsing)
@@ -546,8 +552,9 @@ internal class Miner
     }
 
     /// <summary>Items lying on the ground (wood from a felled tree, drops of monsters and so on): their tile, if the chunk is on the map.</summary>
-    private static IEnumerable<Point> LootTiles(GameLocation mine)
+    private static IEnumerable<Point> LootTiles(GameLocation mine, bool farOnly = false)
     {
+        Point here = Game1.player.TilePoint;
         foreach (Debris d in mine.debris)
         {
             if (d.item == null && string.IsNullOrEmpty(d.itemId.Value))
@@ -555,7 +562,11 @@ internal class Miner
             if (d.Chunks.Count == 0)
                 continue;
             Vector2 p = d.Chunks[0].position.Value;
-            yield return new Point((int)(p.X / 64), (int)(p.Y / 64));
+            var tile = new Point((int)(p.X / 64), (int)(p.Y / 64));
+            // within about two tiles the game pulls items in by itself (its magnet), so they are not walked to
+            if (farOnly && Math.Max(Math.Abs(tile.X - here.X), Math.Abs(tile.Y - here.Y)) <= 2)
+                continue;
+            yield return tile;
         }
     }
 
@@ -569,7 +580,7 @@ internal class Miner
         switch (j.Kind)
         {
             case Kind.Tree:
-                return mine.terrainFeatures.TryGetValue(at, out var t1) && t1 is Tree a && !a.stump.Value && a.health.Value > -99;
+                return mine.terrainFeatures.TryGetValue(at, out var t1) && t1 is Tree a && !a.stump.Value && !a.falling.Value && a.health.Value > -99;
             case Kind.Wood:
                 return mine.terrainFeatures.TryGetValue(at, out var t2) && t2 is Tree b && b.stump.Value && b.health.Value > -99;
             case Kind.Crop:
@@ -866,7 +877,7 @@ internal class Miner
         int treesSeen = 0, stumpsSeen = 0;
         foreach (var pair in mine.terrainFeatures.Pairs)
         {
-            if (pair.Value is Tree seen && seen.health.Value > -99)
+            if (pair.Value is Tree seen && seen.health.Value > -99 && !seen.falling.Value)
             {
                 if (seen.stump.Value) stumpsSeen++;
                 else if (seen.growthStage.Value >= 5 && seen.treeType.Value != "8") treesSeen++;
@@ -883,7 +894,7 @@ internal class Miner
         {
             foreach (var pair in mine.terrainFeatures.Pairs)
             {
-                if (pair.Value is not Tree tree || tree.health.Value <= -99)
+                if (pair.Value is not Tree tree || tree.health.Value <= -99 || tree.falling.Value)
                     continue;
                 Point tile = new((int)pair.Key.X, (int)pair.Key.Y);
                 if (this.skip.Contains(tile) || mine.Objects.ContainsKey(pair.Key))   // an object on a tree's tile is a tapper
@@ -900,7 +911,7 @@ internal class Miner
 
         // crops which are dry; with an empty can, the water to refill it
         var extra = new List<Thing>();
-        foreach (Point lt in LootTiles(mine).Distinct())
+        foreach (Point lt in LootTiles(mine, farOnly: true).Distinct())
             if (!this.skip.Contains(lt) && InMap(lt, w, h))
                 extra.Add(new Thing(Kind.Loot, lt, null, new[] { lt }));
         if (this.Cfg.Water && this.ToolOf<WateringCan>() is WateringCan can)
