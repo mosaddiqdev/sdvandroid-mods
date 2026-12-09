@@ -45,7 +45,7 @@ jobs:
       - name: Zip each mod
         run: |
           cd dist
-          mv AutoMiner Spellbound
+          mv AutoMiner Autopilot
           for mod in */; do
             zip -r "${mod%/}.zip" "$mod"
           done
@@ -171,7 +171,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/Spellbound.zip
+          path: dist/Autopilot.zip
           archive: false
           if-no-files-found: error
 

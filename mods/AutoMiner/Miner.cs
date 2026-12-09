@@ -113,7 +113,7 @@ internal class Miner
         this.Reset();
         this.previousTool = Game1.player.CurrentToolIndex;
         this.Running = true;
-        this.Status = "The spell begins";
+        this.Status = "Starting";
     }
 
     public void Stop(string? why = null)
@@ -154,7 +154,7 @@ internal class Miner
     public void OnWarped()
     {
         if (this.Running && !this.mineMode)
-            this.Stop("You left the area. The spell is broken.");
+            this.Stop("You left the area.");
         else
         {
             // a level change in the middle of a walk or a swing can leave the farmer in a half state (frozen sprite, no walk
@@ -235,7 +235,7 @@ internal class Miner
         GameLocation? here = Game1.currentLocation;
         if (here == null || (this.mineMode && here is not MineShaft))
         {
-            this.Stop("You left the mine. The spell is broken.");
+            this.Stop("You left the mine.");
             return;
         }
         GameLocation mine = here;
@@ -251,7 +251,7 @@ internal class Miner
         // a touch on the joystick or a button means the player wants control back
         if (Game1.virtualJoypad?.TouchingJoystickOrButton == true)
         {
-            this.Stop("You took control. The spell is broken.");
+            this.Stop("You took control.");
             return;
         }
 
@@ -265,12 +265,12 @@ internal class Miner
         // 1. safety
         if (this.Cfg.StopAtTime && Game1.timeOfDay >= this.Cfg.StopTime)
         {
-            this.Stop("It is late. The spell is broken.");
+            this.Stop("It is late.");
             return;
         }
         if (player.freeSpotsInInventory() <= 0)
         {
-            this.Stop("Your backpack is full. The spell is broken.");
+            this.Stop("Your backpack is full.");
             return;
         }
 
@@ -332,14 +332,14 @@ internal class Miner
                 this.noEat = this.now + 120;   // nothing to eat just now; look again in two seconds
                 if (!this.HasFood())
                 {
-                    this.Stop("Low on health or energy and no food. The spell is broken.");
+                    this.Stop("Low on health or energy and no food.");
                     return;
                 }
             }
         }
         if (player.Stamina < (this.Cfg.EatWhenLow ? 1f : 4f))
         {
-            this.Stop("Out of energy. The spell is broken.");
+            this.Stop("Out of energy.");
             return;
         }
 
@@ -384,7 +384,7 @@ internal class Miner
             if (this.job == null)
             {
                 this.cooldown = 30;
-                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down. The spell is broken." : "Nothing left to do here." + this.hint + " The spell is broken.");
+                this.Stop(this.Cfg.GoDown ? "Nothing left to do and no way down." : "Nothing left to do here." + this.hint + "");
                 return;
             }
         }
