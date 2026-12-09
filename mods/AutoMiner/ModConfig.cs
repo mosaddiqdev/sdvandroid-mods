@@ -39,6 +39,9 @@ internal class ModConfig
     public bool FightMonsters { get; set; } = true;
     public bool GoDown { get; set; }
 
+    /// <summary>Once everything else is done, go after the monsters on the floor and kill them (needs FightMonsters).</summary>
+    public bool HuntMonsters { get; set; }
+
     /// <summary>Debug: how many game ticks (60 = one second) to stand still after breaking something, so its drops can be picked up.</summary>
     public int WaitTicks { get; set; } = 30;
 }

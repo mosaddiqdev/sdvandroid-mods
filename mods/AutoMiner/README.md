@@ -24,3 +24,10 @@ Mine tasks work in any location too (a boulder or stone on the farm, say). Giant
 Tap the pickaxe button to open the panel, then Start mining. Tap the button again (it shows a stop square) to stop. Keyboard: N. Settings are also in Generic Mod Config Menu.
 
 Not tested on a phone yet.
+
+## Order of work (v1.8.0)
+1. Everything you switched on: ores, gems, boulders, crates, forage and crystals, trees, stumps, watering.
+2. Monsters, if **Hunt monsters when done** is on (it walks to each one and fights it).
+3. Only then, if **Take the ladder when done** is on: the shaft or ladder if one is showing; if not, every stone and rock is broken (nearest first) until one shows up. This comes last because the way down is often under an ore or rock that was broken anyway.
+
+**Forage and crystals** also picks up what the caves leave on the floor: quartz, earth crystals, frozen tears, fire quartz, mushrooms, dinosaur eggs.

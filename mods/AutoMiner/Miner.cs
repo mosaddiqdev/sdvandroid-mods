@@ -81,6 +81,7 @@ internal class Miner
     private readonly Dictionary<Monster, int> fightTicks = new();
     private readonly Dictionary<Monster, int> ignoreUntil = new();
     private int fallWait, collectUntil;
+    private bool hunting;   // true once the mining is done: monsters are fought from any distance
     private string hint = "";
     private readonly Dictionary<Point, bool> freeMemo = new();   // walkable tiles, for one planning round
     private readonly Dictionary<Monster, int> waited = new();
@@ -145,6 +146,7 @@ internal class Miner
         this.swinging = this.sawUsing = this.holding = this.fighting = false;
         this.cooldown = this.stuck = this.noEat = this.lastRepath = 0;
         this.skip.Clear();
+        this.hunting = false;
         this.fightTicks.Clear();
         this.ignoreUntil.Clear();
         this.waited.Clear();
@@ -377,7 +379,21 @@ internal class Miner
         // 4 and 5. the job in hand, or a new one
         if (this.job == null)
         {
-            this.job = this.Plan(mine);
+            this.job = this.Plan(mine, late: false);
+            if (this.job != null)
+                this.hunting = false;
+            else if (this.Cfg.HuntMonsters && this.Cfg.FightMonsters && this.Weapon() != null && this.PickTarget(mine, player, true) != null)
+            {
+                // everything asked for is done: now go after the monsters (Fight does the chasing and hitting while this is on)
+                this.hunting = true;
+                this.Status = "Hunting monsters";
+                return;
+            }
+            else
+            {
+                this.hunting = false;
+                this.job = this.Plan(mine, late: true);
+            }
             if (this.job == null)
             {
                 // a felled tree turns into a stump and drops its wood (about 4 tiles to the side) only when it has finished falling.
@@ -628,7 +644,9 @@ internal class Miner
 
     // ---- fighting --------------------------------------------------------------------------------------------------
 
-    private bool Fight(GameLocation mine, Farmer player)
+    /// <summary>The nearest monster worth fighting: within a few tiles, or anywhere on the floor when hunting. When hunting, ones
+    /// being left alone for now (a flyer that would not come, one walled in by rocks) are skipped so the next one is tried.</summary>
+    private Monster? PickTarget(GameLocation mine, Farmer player, bool anywhere)
     {
         Monster? target = null;
         float best = float.MaxValue;
@@ -638,13 +656,23 @@ internal class Miner
             if (npc is not Monster m || m.IsInvisible || m.Health <= 0)
                 continue;
             float d = Vector2.Distance(m.GetBoundingBox().Center.ToVector2(), me);
-            if (d > Engage || d >= best)
+            if ((!anywhere && d > Engage) || d >= best)
+                continue;
+            if (anywhere && this.ignoreUntil.TryGetValue(m, out int until) && this.now < until)
                 continue;
             if (m is RockCrab crab && crab.isHidingInShell && this.ToolSlot<Pickaxe>() < 0)
                 continue;
             target = m;
             best = d;
         }
+        return target;
+    }
+
+    private bool Fight(GameLocation mine, Farmer player)
+    {
+        Monster? target = this.PickTarget(mine, player, this.hunting);
+        Vector2 me = player.GetBoundingBox().Center.ToVector2();
+        float best = target == null ? float.MaxValue : Vector2.Distance(target.GetBoundingBox().Center.ToVector2(), me);
         if (target == null)
         {
             this.holding = false;
@@ -775,8 +803,8 @@ internal class Miner
         Kind.Ore => this.Cfg.Ores,
         Kind.Gem => this.Cfg.Gems,
         Kind.Boulder => this.Cfg.Boulders,
-        Kind.Stone => this.Cfg.Stone || (this.Cfg.GoDown && !ladderKnown),   // stones hide the way down
-        Kind.Rock => this.Cfg.GoDown && !ladderKnown,
+        Kind.Stone => this.Cfg.Stone,   // the other rocks are only broken to find the ladder, at the very end
+        Kind.Rock => false,
         Kind.Crate or Kind.Supply => this.Cfg.Crates,
         Kind.Forage => this.Cfg.Forage,
         Kind.Loot => true,
@@ -826,12 +854,17 @@ internal class Miner
                 return Kind.Gem;
             return StoneIds.Contains(o.ItemId) ? Kind.Stone : Kind.Rock;
         }
-        if (o.IsSpawnedObject && o.isForage())
+        // everything lying about to be picked up: forage, mushrooms, and in the mines quartz, earth crystals, frozen tears, fire
+        // quartz, dinosaur eggs and so on (MineShaft.getRandomItemForThisLevel marks all of them as spawned objects; the crystals
+        // are minerals, not forage, so isForage() alone would have skipped them)
+        if (o.IsSpawnedObject)
             return Kind.Forage;
         return null;
     }
 
-    private Job? Plan(GameLocation mine)
+    /// <summary>Early: everything the settings ask for. Late (nothing of that is left, monsters hunted if asked): the shaft or ladder, and
+    /// only if there is none, every stone and rock, to find one.</summary>
+    private Job? Plan(GameLocation mine, bool late)
     {
         this.freeMemo.Clear();
         Farmer player = Game1.player;
@@ -950,15 +983,23 @@ internal class Miner
         }
 
         var wanted = things.Values.Distinct().Where(t => this.Wants(t.Kind, ladderKnown)).Concat(extra).ToList();
-        this.log($"Plan: {wanted.Count} wanted things on the map");
-        var ladderThings = this.Cfg.GoDown
-            ? ladders.Where(l => !this.skip.Contains(l)).Select(l => new Thing(Kind.Stone, l, null, new[] { l })).ToList()
-            : new List<Thing>();
+        this.log($"Plan ({(late ? "late" : "early")}): {wanted.Count} wanted things on the map");
+        if (!late)
+        {
+            Job? first = wanted.Count == 0 ? null : this.Choose(mine, me, w, h, things, wanted, "", false);
+            if (first == null && wanted.Count > 0 && this.hint.Length == 0)
+                this.hint = $" Found {wanted.Count} things to do, but there is no way to walk to any of them.";
+            return first;
+        }
+        if (!this.Cfg.GoDown)
+            return null;
 
-        // wanted things first; the ladder only when none of them can be reached at all
+        var ladderThings = ladders.Where(l => !this.skip.Contains(l)).Select(l => new Thing(Kind.Stone, l, null, new[] { l })).ToList();
         // the shaft is better than the ladder (several floors at once), unless the farmer is too weak for the 3 damage
         var shaftThings = Game1.player.health > 6 ? ladderThings.Where(t => IsShaft(mine, t.Tile)).ToList() : new List<Thing>();
-        foreach (var (goals, label, ladder) in new[] { (wanted, "", false), (shaftThings, "Jumping down the shaft", true), (ladderThings, "Going down", true) })
+        // no ladder yet: it may sit under a rock, so break them all, nearest first
+        var search = ladderKnown ? new List<Thing>() : things.Values.Distinct().Where(t => t.Kind is Kind.Stone or Kind.Rock).ToList();
+        foreach (var (goals, label, ladder) in new[] { (shaftThings, "Jumping down the shaft", true), (ladderThings, "Going down", true), (search, "Looking for the ladder", false) })
         {
             if (goals.Count == 0)
                 continue;
@@ -966,8 +1007,6 @@ internal class Miner
             if (j != null)
                 return j;
         }
-        if (wanted.Count > 0 && this.hint.Length == 0)
-            this.hint = $" Found {wanted.Count} things to do, but there is no way to walk to any of them.";
         return null;
     }
 
@@ -1260,7 +1299,7 @@ internal class Miner
         Kind.Wood => "Chopping a stump",
         Kind.Crop => "Watering crops",
         Kind.Refill => "Refilling the can",
-        Kind.Forage => "Picking up forage",
+        Kind.Forage => "Picking things up",
         Kind.Loot => "Picking up items",
         _ => "Mining " + Name(kind)
     };
