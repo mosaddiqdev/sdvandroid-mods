@@ -78,7 +78,7 @@ public class ModEntry : Mod
                     this.open = !this.miner.Running;   // out of the way while it works
                 }
             }),
-            new SegRow("Page", new[] { "Mine", "Farm", "Help" }, this.page, i => this.page = i)
+            new SegRow("Page", new[] { "Mine", "Farm", "Safety" }, this.page, i => this.page = i)
         };
 
         if (this.page == 0)
@@ -89,25 +89,25 @@ public class ModEntry : Mod
             rows.Add(this.Switch("Plain stone", () => this.config.Stone, v => this.config.Stone = v));
             rows.Add(this.Switch("Crates and barrels", () => this.config.Crates, v => this.config.Crates = v));
             rows.Add(this.Switch("Forage", () => this.config.Forage, v => this.config.Forage = v));
-            rows.Add(this.Switch("Go down when done", () => this.config.GoDown, v => this.config.GoDown = v));
+            rows.Add(this.Switch("Take the ladder when done", () => this.config.GoDown, v => this.config.GoDown = v));
         }
         else if (this.page == 1)
         {
             rows.Add(this.Switch("Chop trees", () => this.config.Trees, v => this.config.Trees = v));
-            rows.Add(this.Switch("Stumps and logs", () => this.config.Stumps, v => this.config.Stumps = v));
+            rows.Add(this.Switch("Stumps, logs and twigs", () => this.config.Stumps, v => this.config.Stumps = v));
             rows.Add(this.Switch("Water crops", () => this.config.Water, v => this.config.Water = v));
         }
         else
         {
-            rows.Add(this.Switch("Auto eat", () => this.config.EatWhenLow, v => this.config.EatWhenLow = v));
-            rows.Add(new SegRow("Eat at", new[] { "1%", "5%", "25%" }, this.config.EatAt <= 1 ? 0 : this.config.EatAt <= 5 ? 1 : 2, i =>
+            rows.Add(this.Switch("Eat when low", () => this.config.EatWhenLow, v => this.config.EatWhenLow = v));
+            rows.Add(new SegRow("Eat below", new[] { "1%", "5%", "25%" }, this.config.EatAt <= 1 ? 0 : this.config.EatAt <= 5 ? 1 : 2, i =>
             {
                 this.config.EatAt = new[] { 1, 5, 25 }[i];
                 this.Save();
             }));
             rows.Add(this.Switch("Fight monsters", () => this.config.FightMonsters, v => this.config.FightMonsters = v));
-            rows.Add(this.Switch("Stop at set time", () => this.config.StopAtTime, v => this.config.StopAtTime = v));
-            rows.Add(new SegRow("Stop at", new[] { "11 PM", "12 AM", "1 AM", "1:50" }, Array.IndexOf(StopTimes, this.config.StopTime) is var k and >= 0 ? k : 2, i =>
+            rows.Add(this.Switch("Stop at night", () => this.config.StopAtTime, v => this.config.StopAtTime = v));
+            rows.Add(new SegRow("Stop at", new[] { "11 PM", "12 AM", "1 AM", "1:50 AM" }, Array.IndexOf(StopTimes, this.config.StopTime) is var k and >= 0 ? k : 2, i =>
             {
                 this.config.StopTime = StopTimes[i];
                 this.Save();
@@ -125,7 +125,7 @@ public class ModEntry : Mod
 
         var b = e.SpriteBatch;
         if (this.miner.Running)
-            this.pill.Draw(b, 8, new List<BarItem> { new("Autopilot: " + this.miner.Status, null) });
+            this.pill.Draw(b, 8, new List<BarItem> { new("Autopilot: " + this.miner.Status + "  (tap to stop)", null) });
 
         if (this.open && !this.miner.Running)
         {
@@ -203,21 +203,21 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Boulders, v => this.config.Boulders = v, () => "Mine boulders");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Trees, v => this.config.Trees = v, () => "Chop trees",
             () => "Grown trees only. Never trees with a tapper, mystic trees, young trees, fruit trees or the Town's trees.");
-        gmcm.AddBoolOption(this.ModManifest, () => this.config.Stumps, v => this.config.Stumps = v, () => "Stumps and logs");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.Stumps, v => this.config.Stumps = v, () => "Stumps, logs and twigs");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Water, v => this.config.Water = v, () => "Water crops",
             () => "Waters dry crops and garden pots, and refills the can at water. Needs a watering can in your backpack.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Stone, v => this.config.Stone = v, () => "Mine plain stone");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Crates, v => this.config.Crates = v, () => "Break crates and barrels");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.Forage, v => this.config.Forage = v, () => "Pick up forage");
-        gmcm.AddBoolOption(this.ModManifest, () => this.config.EatWhenLow, v => this.config.EatWhenLow = v, () => "Auto eat", () => "Eats before energy reaches 0 (exhausted) and when health is low.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.EatWhenLow, v => this.config.EatWhenLow = v, () => "Eat when low", () => "Eats before energy reaches 0 (exhausted) and when health is low.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.EatAt, v => this.config.EatAt = v, () => "Eat at", () => "Eats when health or energy falls to this percent. 1, 5 or 25.", min: 1, max: 25, interval: 1, formatValue: v => v + "%");
-        gmcm.AddBoolOption(this.ModManifest, () => this.config.StopAtTime, v => this.config.StopAtTime = v, () => "Stop at set time",
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.StopAtTime, v => this.config.StopAtTime = v, () => "Stop at night",
             () => "Stops so the farmer does not pass out at 2 AM.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.StopTime / 100, v => this.config.StopTime = v * 100, () => "Stop hour",
             () => "The hour to stop. The farmer passes out at 2 AM, so 1 AM or earlier is safe.", min: 18, max: 25, interval: 1,
             formatValue: v => (v % 12 == 0 ? 12 : v % 12) + (v % 24 >= 12 ? " PM" : " AM"));
         gmcm.AddBoolOption(this.ModManifest, () => this.config.FightMonsters, v => this.config.FightMonsters = v, () => "Fight monsters", () => "On: hit monsters that come close, with your best sword. Off: wait until you have dealt with them.");
-        gmcm.AddBoolOption(this.ModManifest, () => this.config.GoDown, v => this.config.GoDown = v, () => "Go down when done",
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.GoDown, v => this.config.GoDown = v, () => "Take the ladder when done",
             () => "Takes the ladder or shaft when there is nothing left to mine. Plain stone is mined too, until the ladder shows.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonX, v => this.config.ButtonX = v, () => "Button: left-right", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.ButtonY, v => this.config.ButtonY = v, () => "Button: up-down", min: 0, max: 98, interval: 1, formatValue: v => v + "%");
