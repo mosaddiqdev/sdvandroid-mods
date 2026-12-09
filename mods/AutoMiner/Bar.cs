@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using StardewValley;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -24,43 +26,21 @@ internal class Bar
     public int Draw(SpriteBatch b, int y, IList<BarItem> items, int? centerX = null)
     {
         this.hits.Clear();
-        const int Height = 44, Gap = 8, Inset = 20;
-        var widths = new List<int>();
-        int total = 0;
-        foreach (BarItem item in items)
-        {
-            int w = Math.Max(item.Tap == null ? 0 : 56, Ui.TextWidth(item.Label) + (item.Tap == null ? 24 : 44));
-            widths.Add(w);
-            total += w + Gap;
-        }
-        total -= Gap;
-
+        // just the text: white with a dark edge, like the game's own on-screen messages. No box.
+        string text = string.Join("   ", items.Select(i => i.Label));
         Rectangle view = UiView.Rect;
-        int room = view.Width - 32 - Inset * 2;
-        if (total > room)
-        {
-            widths[0] -= total - room;   // only the first item can be long (the status); it is shortened to fit
-            total = room;
-        }
-        var pill = new Rectangle((centerX ?? view.Width / 2) - total / 2 - Inset, y, total + Inset * 2, Height + Inset * 2);
-        this.Area = pill;
-        Ui.Panel(b, pill);
-
-        int x = pill.X + Inset;
-        for (int i = 0; i < items.Count; i++)
-        {
-            var rect = new Rectangle(x, y + Inset, widths[i], Height);
-            BarItem item = items[i];
-            if (item.Tap == null)
-                Ui.Text(b, rect, item.Label, Theme.Text, center: true, scale: 0.95f);
-            else
-            {
-                Ui.Button(b, rect, item.Label, primary: item.On);
-                this.hits.Add((rect, item.Tap));
-            }
-            x += widths[i] + Gap;
-        }
-        return pill.Bottom;
+        float scale = 1f;
+        float width = Game1.smallFont.MeasureString(text).X;
+        float room = view.Width - 48;
+        if (width > room)
+            scale = room / width;
+        Vector2 size = Game1.smallFont.MeasureString(text) * scale;
+        var at = new Vector2((centerX ?? view.Width / 2) - size.X / 2, y + 4);
+        this.Area = new Rectangle((int)at.X - 8, (int)at.Y - 4, (int)size.X + 16, (int)size.Y + 8);
+        foreach (Vector2 d in new[] { new Vector2(-2, 0), new Vector2(2, 0), new Vector2(0, -2), new Vector2(0, 2), new Vector2(2, 2) })
+            b.DrawString(Game1.smallFont, text, at + d, Color.Black * 0.85f, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+        b.DrawString(Game1.smallFont, text, at, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 1f);
+        return this.Area.Bottom;
     }
 
     public bool Tap(Point point)

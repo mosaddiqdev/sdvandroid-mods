@@ -133,7 +133,7 @@ public class ModEntry : Mod
 
         var b = e.SpriteBatch;
         if (this.miner.Running)
-            this.pill.Draw(b, 8, new List<BarItem> { new("Autopilot: " + this.miner.Status + "  (tap to stop)", null) });
+            this.pill.Draw(b, 8, new List<BarItem> { new("Autopilot: " + this.miner.Status, null) });
 
         if (this.open && !this.miner.Running)
         {
