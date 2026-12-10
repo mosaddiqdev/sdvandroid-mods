@@ -182,6 +182,11 @@ internal class Miner
             return false;
         try
         {
+            // The game's tap to move ends a walk by using the tool in the hand on the tile tapped (TapToMove.OnReachEndOfPath sets
+            // "use tool"). With an axe, pickaxe, hoe or sword in hand that swings on arrival and breaks paths and flooring or tills
+            // the ground. So walk empty handed; the right tool is picked again just before every swing.
+            if (Game1.player.CurrentToolIndex >= 0 && Game1.player.CurrentTool != null)
+                Game1.player.CurrentToolIndex = -1;
             int vx = Game1.viewport.X, vy = Game1.viewport.Y;
             int mx = tile.X * 64 + 32 - vx, my = tile.Y * 64 + 32 - vy;
             tap.Reset(true);
