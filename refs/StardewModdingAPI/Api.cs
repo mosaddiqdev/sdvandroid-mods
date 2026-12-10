@@ -118,8 +118,17 @@ namespace StardewModdingAPI.Events
         Late = 1000
     }
 
+    public enum AssetLoadPriority
+    {
+        Low = -1000,
+        Medium = 0,
+        High = 1000,
+        Exclusive = 9999
+    }
+
     public class AssetRequestedEventArgs : EventArgs
     {
+        public void LoadFrom(Func<object> load, AssetLoadPriority priority, string? onBehalfOf = null) { }
         public IAssetName NameWithoutLocale => null!;
         public Type DataType => null!;
         public void Edit(Action<IAssetData> apply, AssetEditPriority priority = AssetEditPriority.Default, string? onBehalfOf = null) { }

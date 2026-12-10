@@ -1,0 +1,9 @@
+{
+  "Name": "Ghost Friend",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Adds the Hooded Spirit trinket. Put it in a trinket slot and a small hooded ghost floats beside you.",
+  "UniqueID": "You.GhostFriend",
+  "EntryDll": "GhostFriend.dll",
+  "MinimumApiVersion": "4.1.0"
+}
