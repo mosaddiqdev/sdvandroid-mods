@@ -18,6 +18,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/BuilderView` | Builder View | Tile grid, free camera, far zoom, day/night, season and weather look, clean view, and animals kept in their buildings |
 | `mods/AutoMiner` | Autopilot | One tap in the mines: walks to ores, gems and boulders, mines them, eats when low, breaks what blocks the way, can take the ladder |
 | `mods/MachineMap` | Machine Map | See every machine you own, where, and what it is doing; shade them on the map |
+| `mods/GrowNow` | Grow Now | A key grows every crop everywhere to harvest size at once |
 | `mods/StudyPage` | Study Page | A key opens one full screen page that shows study.md (Class 12 Chemistry notes included); replace the file with your own text |
 | `mods/PocketNotes` | Pocket Notes | One button opens a quiet page to write or paste anything and read it again |
 | `mods/GiftPlanner` | Gift Planner | Plan loved gifts for every villager from your chests and have them given on the next mornings (for Qi's Kindness) |
@@ -37,7 +38,7 @@ One-time setup, so the workflow can read the private `smapi-deps` repo:
    Name `DEPS_TOKEN`, value = the token. Never put the token in a file or a chat.
 4. Actions tab > Build mods > Run workflow.
 
-When the run is green, download `ChestPocket.zip`, `CustomKeys.zip`, `EasyTouch.zip`, `FairKiln.zip`, `FarmDiary.zip`, `MorningMeal.zip`, `PathGuide.zip`, `RangeGuide.zip`, `WalnutRecount.zip`, `AllSeasonSeeds.zip`, `TrinketSpeed.zip`, `ValleyTint.zip`, `GiftPlanner.zip`, `CataloguePins.zip`, `MachineMap.zip`, `TailorPreview.zip`, `BuilderView.zip`, `Autopilot.zip`, `StudyPage.zip`, `PocketNotes.zip` or `ScytheHarvest.zip` from the bottom of the run page and
+When the run is green, download `ChestPocket.zip`, `CustomKeys.zip`, `EasyTouch.zip`, `FairKiln.zip`, `FarmDiary.zip`, `MorningMeal.zip`, `PathGuide.zip`, `RangeGuide.zip`, `WalnutRecount.zip`, `AllSeasonSeeds.zip`, `TrinketSpeed.zip`, `ValleyTint.zip`, `GiftPlanner.zip`, `CataloguePins.zip`, `MachineMap.zip`, `TailorPreview.zip`, `BuilderView.zip`, `Autopilot.zip`, `StudyPage.zip`, `GrowNow.zip`, `PocketNotes.zip` or `ScytheHarvest.zip` from the bottom of the run page and
 install it with the SMAPI launcher on your phone.
 
 ## Build on your PC (optional, needs .NET 9 SDK)

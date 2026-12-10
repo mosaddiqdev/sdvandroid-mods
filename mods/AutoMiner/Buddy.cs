@@ -13,7 +13,7 @@ using StardewValley;
 internal class Buddy
 {
     private const int Frame = 16;
-    private const int Frames = 4;
+    private const int Frames = 8;
     private const float Scale = 3.5f;
 
     private readonly Texture2D sheet;
@@ -40,9 +40,9 @@ internal class Buddy
         }
 
         this.age++;
-        Vector2 home = new(p.Position.X + 32, p.Position.Y - 40);
-        Vector2 drift = new((float)Math.Cos(this.age * 0.021) * 46, (float)Math.Sin(this.age * 0.033) * 14 - 24);
-        float side = p.FacingDirection == 3 ? 40 : p.FacingDirection == 1 ? -40 : 0;
+        Vector2 home = new(p.Position.X + 32, p.Position.Y - 118);   // a little above the hat
+        Vector2 drift = new((float)Math.Cos(this.age * 0.021) * 34, (float)Math.Sin(this.age * 0.033) * 8);
+        float side = 0;
         Vector2 target = home + drift + new Vector2(side, 0);
 
         if (this.where != Game1.currentLocation || Vector2.DistanceSquared(this.pos, target) > 900f * 900f || this.alpha <= 0f && wanted)
@@ -76,8 +76,10 @@ internal class Buddy
             return;
         Farmer p = Game1.player;
 
+        // sorted just behind the farmer, so the farmer is never covered by it
+        float depth = p.StandingPixel.Y / 10000f - 0.0006f;
         float speed = this.vel.Length();
-        int per = speed > 2.2f ? 2 : speed > 0.8f ? 3 : 4;
+        int per = speed > 2.2f ? 3 : speed > 0.8f ? 4 : 5;
         int frame = this.age / per % Frames;
         float bob = (float)Math.Sin(this.age * 0.09) * 3f;
         Vector2 at = this.pos + new Vector2(0, bob);
@@ -87,8 +89,10 @@ internal class Buddy
         foreach (var (s, life) in this.sparks)
         {
             Vector2 sl = Game1.GlobalToLocal(Game1.viewport, s);
-            b.Draw(Game1.staminaRect, new Rectangle((int)sl.X, (int)sl.Y, 4, 4), null,
-                new Color(255, 226, 130) * (life / 28f * 0.8f * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, 0.99f);
+            Color tint = (life % 3) switch { 0 => new Color(170, 240, 255), 1 => new Color(200, 150, 255), _ => new Color(255, 170, 235) };
+            int size = life > 16 ? 6 : 4;
+            b.Draw(Game1.staminaRect, new Rectangle((int)sl.X, (int)sl.Y, size, size), null,
+                tint * (life / 28f * 0.85f * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, depth - 0.0002f);
         }
 
         // shadow on the ground, smaller the higher it flies
@@ -97,12 +101,22 @@ internal class Buddy
         float shadowScale = MathHelper.Clamp(3.2f - height / 90f, 1.2f, 3.2f);
         Vector2 sh = Game1.GlobalToLocal(Game1.viewport, new Vector2(at.X, ground));
         b.Draw(Game1.shadowTexture, sh, null, Color.White * (0.55f * this.alpha), 0f,
-            new Vector2(Game1.shadowTexture.Bounds.Center.X, Game1.shadowTexture.Bounds.Center.Y), shadowScale, SpriteEffects.None, 0.0001f);
+            new Vector2(Game1.shadowTexture.Bounds.Center.X, Game1.shadowTexture.Bounds.Center.Y), shadowScale, SpriteEffects.None, depth - 0.0004f);
+
+        // a soft violet glow that breathes
+        Vector2 gl = Game1.GlobalToLocal(Game1.viewport, at);
+        float breathe = 0.75f + 0.25f * (float)Math.Sin(this.age * 0.12);
+        for (int i = 0; i < 3; i++)
+        {
+            int r = 26 + i * 18;
+            b.Draw(Game1.staminaRect, new Rectangle((int)gl.X - r / 2, (int)gl.Y - r / 2, r, r), null,
+                new Color(150, 110, 255) * (0.10f * breathe * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, depth - 0.0003f);
+        }
 
         // the buddy: faces the way it is drifting
         SpriteEffects flip = this.vel.X < -0.3f ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
         Vector2 local = Game1.GlobalToLocal(Game1.viewport, at);
         b.Draw(this.sheet, local, new Rectangle(frame * Frame, 0, Frame, Frame), Color.White * this.alpha, tilt,
-            new Vector2(Frame / 2f, Frame / 2f), Scale, flip, 0.99f);
+            new Vector2(Frame / 2f, Frame / 2f), Scale, flip, depth);
     }
 }

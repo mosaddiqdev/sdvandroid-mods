@@ -180,3 +180,9 @@ jobs:
           path: dist/StudyPage.zip
           archive: false
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/GrowNow.zip
+          archive: false
+          if-no-files-found: error

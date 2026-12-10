@@ -1,0 +1,9 @@
+{
+  "Name": "Grow Now",
+  "Author": "You",
+  "Version": "1.0.0",
+  "Description": "Press a key and every crop in every place grows to full size right away, ready to harvest.",
+  "UniqueID": "You.GrowNow",
+  "EntryDll": "GrowNow.dll",
+  "MinimumApiVersion": "4.1.0"
+}
