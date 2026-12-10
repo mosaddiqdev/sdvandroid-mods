@@ -45,7 +45,7 @@ internal class ModConfig
     /// <summary>Once everything else is done, go after the monsters on the floor and kill them (needs FightMonsters).</summary>
     public bool HuntMonsters { get; set; }
 
-    /// <summary>In the Skull Cavern, do not fight mummies and flying monsters: just walk past them.</summary>
+    /// <summary>Do not fight mummies and iridium bats: just walk past them.</summary>
     public bool AvoidTough { get; set; } = true;
 
     /// <summary>Debug: how many game ticks (60 = one second) to stand still after breaking something, so its drops can be picked up.</summary>

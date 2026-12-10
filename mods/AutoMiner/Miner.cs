@@ -670,11 +670,11 @@ internal class Miner
         return target;
     }
 
-    /// <summary>In the Skull Cavern some monsters are not worth fighting: mummies get up again after a few seconds unless a bomb
-    /// finishes them, and the flyers (serpents, iridium bats, skulls) are fast, hard to hit and keep coming. They are left
-    /// alone: the farmer walks on with its work, eating when hurt.</summary>
+    /// <summary>Two monsters are not worth fighting: mummies (they get back up a few seconds after they fall unless a bomb finishes
+    /// them) and iridium bats (the Bat the game builds from mine level 171 on, so only deep in the Skull Cavern; fast and hard to hit).
+    /// They are left alone: the farmer walks on with its work, eating when hurt. Other flyers, such as serpents, are fought as usual.</summary>
     private bool Avoid(GameLocation mine, Monster m) =>
-        this.Cfg.AvoidTough && mine is MineShaft shaft && shaft.mineLevel > 120 && (m is Mummy || m.isGlider.Value);
+        this.Cfg.AvoidTough && (m is Mummy || (m is Bat && m.Name == "Iridium Bat"));
 
     private bool Fight(GameLocation mine, Farmer player)
     {
