@@ -16,6 +16,7 @@ public class ModEntry : Mod
 
     private ModConfig config = new();
     private Miner miner = null!;
+    private Buddy? buddy;
     private readonly Panel panel = new();
     private readonly Bar pill = new();
     private bool open;
@@ -28,7 +29,13 @@ public class ModEntry : Mod
             text => this.Monitor.Log(text, LogLevel.Debug));
 
         helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
-        helper.Events.GameLoop.UpdateTicked += (_, _) => this.miner.Tick();
+        helper.Events.GameLoop.UpdateTicked += (_, _) =>
+        {
+            this.miner.Tick();
+            this.buddy ??= this.LoadBuddy();
+            this.buddy?.Update(this.miner.Running && this.config.Buddy);
+        };
+        helper.Events.Display.RenderedWorld += (_, e) => this.buddy?.Draw(e.SpriteBatch);
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.miner.Stop();
         helper.Events.GameLoop.DayEnding += (_, _) => this.miner.Stop();
         helper.Events.Player.Warped += (_, e) =>
@@ -50,6 +57,31 @@ public class ModEntry : Mod
         int x = Math.Clamp(view.Width * this.config.ButtonX / 100, 0, view.Width - size);
         int y = Math.Clamp(view.Height * this.config.ButtonY / 100, 0, Math.Max(0, view.Height - size));
         return new Rectangle(x, y, size, size);
+    }
+
+    private bool buddyTried;
+
+    /// <summary>Builds the flying friend's picture (see BuddyArt) once the world is ready. The game blends with premultiplied alpha, so the pixels are converted.</summary>
+    private Buddy? LoadBuddy()
+    {
+        if (this.buddyTried || !Context.IsWorldReady)
+            return null;
+        this.buddyTried = true;
+        try
+        {
+            byte[] raw = Convert.FromBase64String(BuddyArt.Rgba);
+            var px = new Color[BuddyArt.Width * BuddyArt.Height];
+            for (int i = 0; i < px.Length; i++)
+                px[i] = Color.FromNonPremultiplied(raw[i * 4], raw[i * 4 + 1], raw[i * 4 + 2], raw[i * 4 + 3]);
+            var tex = new Microsoft.Xna.Framework.Graphics.Texture2D(Game1.graphics.GraphicsDevice, BuddyArt.Width, BuddyArt.Height);
+            tex.SetData(px);
+            return new Buddy(tex);
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("Could not build the flying friend: " + ex.Message, LogLevel.Warn);
+            return null;
+        }
     }
 
     private void Save() => this.Helper.WriteConfig(this.config);
@@ -121,7 +153,7 @@ public class ModEntry : Mod
                 this.Save();
             }));
             rows.Add(this.Switch("Skip mummies and armored bugs", () => this.config.AvoidTough, v => this.config.AvoidTough = v));
-            rows.Add(this.Switch("Fairy follows you", () => this.config.Fairy, v => this.config.Fairy = v));
+            rows.Add(this.Switch("Flying friend", () => this.config.Buddy, v => this.config.Buddy = v));
             rows.Add(this.Switch("Show button on screen", () => this.config.ShowButton, v => this.config.ShowButton = v));
         }
         return rows;

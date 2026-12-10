@@ -46,8 +46,8 @@ internal class ModConfig
     public bool HuntMonsters { get; set; }
 
     /// <summary>Do not fight mummies and armored bugs: just walk past them.</summary>
-    /// <summary>A little fairy (the game's own companion) flies along while Autopilot runs.</summary>
-    public bool Fairy { get; set; } = true;
+    /// <summary>A little flying friend (our own picture) flies along while Autopilot runs.</summary>
+    public bool Buddy { get; set; } = true;
 
     public bool AvoidTough { get; set; } = true;
 

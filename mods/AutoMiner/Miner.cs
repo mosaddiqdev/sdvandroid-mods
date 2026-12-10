@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using StardewValley;
-using StardewValley.Companions;
 using StardewValley.Locations;
 using StardewValley.Mobile;
 using StardewValley.Monsters;
@@ -116,42 +115,6 @@ internal class Miner
         this.previousTool = Game1.player.CurrentToolIndex;
         this.Running = true;
         this.Status = "Starting";
-        this.AddFairy();
-    }
-
-    // The game's own Fairy Box trinket makes its fairy exactly like this: a FlyingCompanion added to the farmer's companions.
-    // The game moves it, draws it and lights it itself, and it follows through warps.
-    private FlyingCompanion? fairy;
-
-    private void AddFairy()
-    {
-        try
-        {
-            if (!this.Cfg.Fairy || this.fairy != null)
-                return;
-            this.fairy = new FlyingCompanion(0, -1);
-            Game1.player.AddCompanion(this.fairy);
-        }
-        catch (Exception ex)
-        {
-            this.fairy = null;
-            this.log("Fairy failed: " + ex.Message);
-        }
-    }
-
-    private void RemoveFairy()
-    {
-        if (this.fairy == null)
-            return;
-        try
-        {
-            Game1.player.RemoveCompanion(this.fairy);
-        }
-        catch
-        {
-            // the farmer may be mid-warp; the game drops companions with the farmer
-        }
-        this.fairy = null;
     }
 
     public void Stop(string? why = null)
@@ -161,7 +124,6 @@ internal class Miner
         this.Running = false;
         this.Status = "";
         this.Reset();
-        this.RemoveFairy();
         try
         {
             this.StopWalking(Game1.player);

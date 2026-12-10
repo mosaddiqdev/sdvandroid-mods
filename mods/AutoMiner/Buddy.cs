@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using StardewModdingAPI;
+using StardewValley;
+
+/// <summary>
+/// A small flying friend of our own that keeps the farmer company while Autopilot works. Its picture is companion.png: four
+/// wing-flap frames, 16x16 each. It is drawn in the world (so it sits behind menus and moves with the camera), follows on a
+/// soft spring with a slow drift and bob, flaps faster when it has to hurry, and fades in and out.
+/// </summary>
+internal class Buddy
+{
+    private const int Frame = 16;
+    private const int Frames = 4;
+    private const float Scale = 3.5f;
+
+    private readonly Texture2D sheet;
+    private Vector2 pos, vel;
+    private float alpha;
+    private int age;
+    private int trailTick;
+    private GameLocation? where;
+    private readonly List<(Vector2 At, int Life)> sparks = new();
+    private readonly Random rng = new();
+
+    public Buddy(Texture2D sheet) => this.sheet = sheet;
+
+    public void Update(bool wanted)
+    {
+        Farmer p = Game1.player;
+        if (!Context.IsWorldReady || p == null || Game1.currentLocation == null)
+            return;
+        if (!wanted && this.alpha <= 0f)
+        {
+            this.where = null;
+            this.sparks.Clear();
+            return;
+        }
+
+        this.age++;
+        Vector2 home = new(p.Position.X + 32, p.Position.Y - 40);
+        Vector2 drift = new((float)Math.Cos(this.age * 0.021) * 46, (float)Math.Sin(this.age * 0.033) * 14 - 24);
+        float side = p.FacingDirection == 3 ? 40 : p.FacingDirection == 1 ? -40 : 0;
+        Vector2 target = home + drift + new Vector2(side, 0);
+
+        if (this.where != Game1.currentLocation || Vector2.DistanceSquared(this.pos, target) > 900f * 900f || this.alpha <= 0f && wanted)
+        {
+            this.where = Game1.currentLocation;
+            this.pos = target + new Vector2(0, -30);
+            this.vel = Vector2.Zero;
+        }
+
+        this.vel += (target - this.pos) * 0.012f;
+        this.vel *= 0.90f;
+        this.pos += this.vel;
+
+        this.alpha = MathHelper.Clamp(this.alpha + (wanted ? 0.04f : -0.04f), 0f, 1f);
+
+        if (this.alpha > 0.3f && ++this.trailTick % 7 == 0)
+            this.sparks.Add((this.pos + new Vector2(this.rng.Next(-6, 7), this.rng.Next(4, 14)), 28));
+        for (int i = this.sparks.Count - 1; i >= 0; i--)
+        {
+            var (at, life) = this.sparks[i];
+            if (life <= 1)
+                this.sparks.RemoveAt(i);
+            else
+                this.sparks[i] = (at + new Vector2(0, 0.35f), life - 1);
+        }
+    }
+
+    public void Draw(SpriteBatch b)
+    {
+        if (this.alpha <= 0f || this.where != Game1.currentLocation)
+            return;
+        Farmer p = Game1.player;
+
+        float speed = this.vel.Length();
+        int per = speed > 2.2f ? 2 : speed > 0.8f ? 3 : 4;
+        int frame = this.age / per % Frames;
+        float bob = (float)Math.Sin(this.age * 0.09) * 3f;
+        Vector2 at = this.pos + new Vector2(0, bob);
+        float tilt = MathHelper.Clamp(this.vel.X * 0.06f, -0.35f, 0.35f);
+
+        // little gold sparks left behind
+        foreach (var (s, life) in this.sparks)
+        {
+            Vector2 sl = Game1.GlobalToLocal(Game1.viewport, s);
+            b.Draw(Game1.staminaRect, new Rectangle((int)sl.X, (int)sl.Y, 4, 4), null,
+                new Color(255, 226, 130) * (life / 28f * 0.8f * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, 0.99f);
+        }
+
+        // shadow on the ground, smaller the higher it flies
+        float ground = p.Position.Y + 72;
+        float height = Math.Max(0f, ground - at.Y);
+        float shadowScale = MathHelper.Clamp(3.2f - height / 90f, 1.2f, 3.2f);
+        Vector2 sh = Game1.GlobalToLocal(Game1.viewport, new Vector2(at.X, ground));
+        b.Draw(Game1.shadowTexture, sh, null, Color.White * (0.55f * this.alpha), 0f,
+            new Vector2(Game1.shadowTexture.Bounds.Center.X, Game1.shadowTexture.Bounds.Center.Y), shadowScale, SpriteEffects.None, 0.0001f);
+
+        // the buddy: faces the way it is drifting
+        SpriteEffects flip = this.vel.X < -0.3f ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        Vector2 local = Game1.GlobalToLocal(Game1.viewport, at);
+        b.Draw(this.sheet, local, new Rectangle(frame * Frame, 0, Frame, Frame), Color.White * this.alpha, tilt,
+            new Vector2(Frame / 2f, Frame / 2f), Scale, flip, 0.99f);
+    }
+}
