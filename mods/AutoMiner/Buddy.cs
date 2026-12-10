@@ -12,9 +12,10 @@ using StardewValley;
 /// </summary>
 internal class Buddy
 {
-    private const int Frame = 16;
+    private const int Frame = 24;
     private const int Frames = 8;
-    private const float Scale = 3.5f;
+    private bool faceRight = true;
+    private const float Scale = 3f;
 
     private readonly Texture2D sheet;
     private Vector2 pos, vel;
@@ -83,14 +84,19 @@ internal class Buddy
         int frame = this.age / per % Frames;
         float bob = (float)Math.Sin(this.age * 0.09) * 3f;
         Vector2 at = this.pos + new Vector2(0, bob);
-        float tilt = MathHelper.Clamp(this.vel.X * 0.06f, -0.35f, 0.35f);
+        float tilt = MathHelper.Clamp(this.vel.X * 0.05f, -0.2f, 0.2f);
+        if (this.vel.X > 0.5f) this.faceRight = true;
+        else if (this.vel.X < -0.5f) this.faceRight = false;
+        else if (p.FacingDirection == 1) this.faceRight = true;
+        else if (p.FacingDirection == 3) this.faceRight = false;
+        int row = this.age % 210 < 8 ? 1 : 0;   // now and then it blinks
 
         // little gold sparks left behind
         foreach (var (s, life) in this.sparks)
         {
             Vector2 sl = Game1.GlobalToLocal(Game1.viewport, s);
-            Color tint = (life % 3) switch { 0 => new Color(170, 240, 255), 1 => new Color(200, 150, 255), _ => new Color(255, 170, 235) };
-            int size = life > 16 ? 6 : 4;
+            Color tint = (life % 2) == 0 ? new Color(226, 222, 242) : new Color(176, 168, 204);
+            int size = life > 16 ? 6 : 4;   // pale dust drifting off the cloak
             b.Draw(Game1.staminaRect, new Rectangle((int)sl.X, (int)sl.Y, size, size), null,
                 tint * (life / 28f * 0.85f * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, depth - 0.0002f);
         }
@@ -110,13 +116,13 @@ internal class Buddy
         {
             int r = 26 + i * 18;
             b.Draw(Game1.staminaRect, new Rectangle((int)gl.X - r / 2, (int)gl.Y - r / 2, r, r), null,
-                new Color(150, 110, 255) * (0.10f * breathe * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, depth - 0.0003f);
+                new Color(190, 180, 255) * (0.07f * breathe * this.alpha), 0f, Vector2.Zero, SpriteEffects.None, depth - 0.0003f);
         }
 
         // the buddy: faces the way it is drifting
-        SpriteEffects flip = this.vel.X < -0.3f ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        SpriteEffects flip = this.faceRight ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
         Vector2 local = Game1.GlobalToLocal(Game1.viewport, at);
-        b.Draw(this.sheet, local, new Rectangle(frame * Frame, 0, Frame, Frame), Color.White * this.alpha, tilt,
+        b.Draw(this.sheet, local, new Rectangle(frame * Frame, row * Frame, Frame, Frame), Color.White * this.alpha, tilt,
             new Vector2(Frame / 2f, Frame / 2f), Scale, flip, depth);
     }
 }
