@@ -5,7 +5,7 @@ slot from Combat Mastery). You get one free the first day after installing.
 
 While it is worn:
 
-- **Spirit** floats above and behind you. It blinks, dashes, looks alert when a monster is near and dozes off when you stand still.
+- **Spirit** floats above and behind you, wearing brass headphones. It blinks, dashes, looks alert when a monster is near and dozes off when you stand still. When a real song is playing (not rain, ocean or the caves' ambient tracks) it nods along and sends up little notes.
 - **Lantern Glow**: it carries a light that grows with the trinket's level.
 - **Light Step**: +0.5 to +1.25 speed, by level (a coffee gives +1).
 - **Spirit Hand**: every few seconds it goes to fetch something lying nearby outside your pickup reach (a dropped item or a piece of

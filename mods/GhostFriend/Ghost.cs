@@ -9,7 +9,8 @@ namespace GhostFriend;
 
 /// <summary>The hooded spirit that lives in the Hooded Lantern. It floats beside the farmer while the trinket is worn, carries a light,
 /// and now and then goes to fetch something lying nearby (a dropped item, a piece of forage) and brings it back. Pictures: floating,
-/// blinking, dashing, happy, alert (a monster is near) and sleepy (the farmer has stood still for a while).</summary>
+/// blinking, dashing, happy, alert (a monster is near), sleepy (the farmer has stood still for a while) and listening to music (it
+/// wears headphones and nods when a song is playing).</summary>
 internal class Ghost
 {
     private const float Scale = 2f;
@@ -40,7 +41,7 @@ internal class Ghost
     private SObjectRef? fetchObject;
     private readonly HashSet<object> skip = new();
     private int happyUntil, alertCheck;
-    private bool alertNow;
+    private bool alertNow, musicNow;
     private Vector2 lastPlayer;
     private int stillTicks;
     private bool broken;
@@ -93,7 +94,10 @@ internal class Ghost
 
         // a monster nearby makes it alert
         if (++this.alertCheck % 12 == 0)
+        {
             this.alertNow = AnyMonsterNear(loc, p, 5 * 64);
+            this.musicNow = MusicPlaying();
+        }
 
         Vector2 target = home;
         float pull = 0.012f, damp = 0.90f;
@@ -306,6 +310,19 @@ internal class Ghost
         this.happyUntil = this.age + 45;
     }
 
+    /// <summary>Is a real song playing? The game's current track (Game1.currentSong) is a cue with a name. Silence, weather and ocean
+    /// sounds and the cave's "ambient" tracks are not songs, so the spirit does not nod to those.</summary>
+    private static bool MusicPlaying()
+    {
+        ICue? song = Game1.currentSong;
+        if (song == null || !song.IsPlaying || Game1.options.musicVolumeLevel < 0.02f)
+            return false;
+        string name = song.Name ?? "";
+        if (name.Length == 0 || name.Contains("ambient", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return name is not ("none" or "silence" or "rain" or "ocean" or "wind" or "thunder");
+    }
+
     private static bool AnyMonsterNear(GameLocation loc, Farmer p, float range)
     {
         foreach (NPC npc in loc.characters)
@@ -378,6 +395,10 @@ internal class Ghost
         else if (this.alertNow)
         {
             row = 4; frames = 6; per = 5;
+        }
+        else if (this.musicNow)
+        {
+            row = 6; frames = 8; per = 5;   // nods to the song, about 90 beats a minute
         }
         else if (this.stillTicks > 600)
         {
