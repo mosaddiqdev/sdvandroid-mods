@@ -745,7 +745,7 @@ internal class Miner
     /// them) and iridium bats (the Bat the game builds from mine level 171 on, so only deep in the Skull Cavern; fast and hard to hit).
     /// They are left alone: the farmer walks on with its work, eating when hurt. Other flyers, such as serpents, are fought as usual.</summary>
     private bool Avoid(GameLocation mine, Monster m) =>
-        this.Cfg.AvoidTough && (m is Mummy || (m is Bat && m.Name == "Iridium Bat"));
+        this.Cfg.AvoidTough && (m is Mummy || (m is Bat && (m.Name.Contains("Iridium") || (mine is MineShaft ms && ms.mineLevel >= 171 && m.Name == "Bat"))));
 
     private bool Fight(GameLocation mine, Farmer player)
     {
@@ -793,7 +793,7 @@ internal class Miner
             this.StandStill(player);
             player.CurrentToolIndex = player.Items.IndexOf(tool);
             player.faceDirection(FaceTo(me, at));
-            this.Status = "Fighting";
+            this.Status = "Fighting " + target.Name;
             this.Swing(player, tool, at, this.fightAttempt);
             this.fighting = true;
             this.fightPending = true;
@@ -812,7 +812,7 @@ internal class Miner
                 this.ignoreUntil[target] = this.now + 300;
                 return false;
             }
-            this.Status = "Fighting";
+            this.Status = "Fighting " + target.Name;
             if (!this.TapBusy || this.now - this.lastRepath > 20)
             {
                 this.lastRepath = this.now;
