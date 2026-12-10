@@ -201,8 +201,72 @@ internal class Miner
         }
     }
 
+    // Our own walker for when tap-to-move is unavailable. The farmer's walk animation is driven by Farmer.movementDirections
+    // (Farmer.updateMovementAnimation overwrites the Character move flags from it), and only Farmer.setMoving fills it.
+    // PathFindController only sets the Character flags, which is why it slid without animation. So we steer with setMoving.
+    private Stack<Point>? walkPath;
+    private Point walkEnd;
+
+    private void SteerStop(Farmer player)
+    {
+        foreach (byte code in new byte[] { 1, 2, 4, 8 })
+            if (player.movementDirections.Contains(code))
+                player.setMoving((byte)(code + 32));
+    }
+
+    private void StartWalk(Farmer player, Stack<Point> path, Point end)
+    {
+        this.walkPath = path;
+        this.walkEnd = end;
+    }
+
+    /// <summary>One step of our own walk. Returns true while still walking.</summary>
+    private bool WalkStep(Farmer player)
+    {
+        if (this.walkPath == null)
+            return false;
+        Point here = player.StandingPixel;
+        while (this.walkPath.Count > 0)
+        {
+            Point n = this.walkPath.Peek();
+            int ddx = n.X * 64 + 32 - here.X, ddy = n.Y * 64 + 32 - here.Y;
+            if (Math.Abs(ddx) <= 6 && Math.Abs(ddy) <= 6)
+                this.walkPath.Pop();
+            else
+                break;
+        }
+        if (this.walkPath.Count == 0)
+        {
+            this.walkPath = null;
+            this.SteerStop(player);
+            player.Halt();
+            return false;
+        }
+        Point next = this.walkPath.Peek();
+        int dx = next.X * 64 + 32 - here.X, dy = next.Y * 64 + 32 - here.Y;
+        byte want = Math.Abs(dx) > Math.Abs(dy) ? (byte)(dx > 0 ? 2 : 8) : (byte)(dy > 0 ? 4 : 1);
+        foreach (byte code in new byte[] { 1, 2, 4, 8 })
+            if (code != want && player.movementDirections.Contains(code))
+                player.setMoving((byte)(code + 32));
+        if (!player.movementDirections.Contains(want))
+            player.setMoving(want);
+        return true;
+    }
+
     private void StopWalking(Farmer player)
     {
+        if (this.walkPath != null)
+        {
+            this.walkPath = null;
+            try
+            {
+                this.SteerStop(player);
+            }
+            catch
+            {
+                // nothing to stop
+            }
+        }
         player.controller = null;
         try
         {
@@ -355,7 +419,9 @@ internal class Miner
             return;
 
         // walking: just watch that we are not stuck
-        if (player.controller != null || this.TapBusy)
+        if (this.walkPath != null)
+            this.WalkStep(player);
+        if (player.controller != null || this.TapBusy || this.walkPath != null)
         {
             this.stuck = Vector2.DistanceSquared(player.Position, this.lastPos) < 0.25f ? this.stuck + 1 : 0;
             this.lastPos = player.Position;
@@ -447,7 +513,7 @@ internal class Miner
                 }
                 j.Path = path;
             }
-            player.controller = new PathFindController(j.Path, mine, player, j.Stand);
+            this.StartWalk(player, j.Path, j.Stand);
             j.Path = null;
             this.lastPos = player.Position;
             return;
@@ -773,7 +839,7 @@ internal class Miner
 
     private void StandStill(Farmer player)
     {
-        if (this.holding && player.controller == null && !this.TapBusy)
+        if (this.holding && player.controller == null && !this.TapBusy && this.walkPath == null)
             return;
         this.holding = true;
         this.StopWalking(player);
