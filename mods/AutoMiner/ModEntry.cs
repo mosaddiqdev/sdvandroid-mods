@@ -120,6 +120,7 @@ public class ModEntry : Mod
                 this.config.StopTime = StopTimes[i];
                 this.Save();
             }));
+            rows.Add(this.Switch("Skip mummies and flyers (Skull Cavern)", () => this.config.AvoidTough, v => this.config.AvoidTough = v));
             rows.Add(this.Switch("Show button on screen", () => this.config.ShowButton, v => this.config.ShowButton = v));
         }
         return rows;
@@ -243,6 +244,8 @@ public class ModEntry : Mod
         gmcm.AddBoolOption(this.ModManifest, () => this.config.FightMonsters, v => this.config.FightMonsters = v, () => "Fight monsters", () => "On: hit monsters that come close, with your best sword. Off: wait until you have dealt with them.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.GoDown, v => this.config.GoDown = v, () => "Take the ladder when done",
             () => "Takes the ladder or shaft when there is nothing left to mine. Plain stone is mined too, until the ladder shows.");
+        gmcm.AddBoolOption(this.ModManifest, () => this.config.AvoidTough, v => this.config.AvoidTough = v, () => "Skip mummies and flyers (Skull Cavern)",
+            () => "In the Skull Cavern, do not fight mummies (they get back up) or flying monsters; walk past them and keep working.");
         gmcm.AddBoolOption(this.ModManifest, () => this.config.HuntMonsters, v => this.config.HuntMonsters = v, () => "Hunt monsters when done",
             () => "When everything else on the floor is done, walks to the monsters and kills them, then looks for the way down. Needs Fight monsters and a weapon.");
         gmcm.AddNumberOption(this.ModManifest, () => this.config.WaitTicks, v => this.config.WaitTicks = v, () => "Wait after breaking (debug)", () => "Game ticks to stand still after breaking something so its drops can be picked up. 60 = one second.", min: 0, max: 120, interval: 5);

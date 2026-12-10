@@ -662,11 +662,19 @@ internal class Miner
                 continue;
             if (m is RockCrab crab && crab.isHidingInShell && this.ToolSlot<Pickaxe>() < 0)
                 continue;
+            if (this.Avoid(mine, m))
+                continue;
             target = m;
             best = d;
         }
         return target;
     }
+
+    /// <summary>In the Skull Cavern some monsters are not worth fighting: mummies get up again after a few seconds unless a bomb
+    /// finishes them, and the flyers (serpents, iridium bats, skulls) are fast, hard to hit and keep coming. They are left
+    /// alone: the farmer walks on with its work, eating when hurt.</summary>
+    private bool Avoid(GameLocation mine, Monster m) =>
+        this.Cfg.AvoidTough && mine is MineShaft shaft && shaft.mineLevel > 120 && (m is Mummy || m.isGlider.Value);
 
     private bool Fight(GameLocation mine, Farmer player)
     {
