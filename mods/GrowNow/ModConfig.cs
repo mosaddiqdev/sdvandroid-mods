@@ -1,9 +1,8 @@
-using StardewModdingAPI;
-
 namespace GrowNow;
 
 internal class ModConfig
 {
-    /// <summary>The key that grows every crop. G is not used by the game.</summary>
-    public SButton GrowKey { get; set; } = SButton.G;
+    /// <summary>Where the on-screen button sits, as a percent of the screen width and height.</summary>
+    public int ButtonX { get; set; } = 2;
+    public int ButtonY { get; set; } = 62;
 }

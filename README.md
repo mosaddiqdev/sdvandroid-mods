@@ -18,7 +18,7 @@ SMAPI mods for Stardew Valley 1.6.15 on Android.
 | `mods/BuilderView` | Builder View | Tile grid, free camera, far zoom, day/night, season and weather look, clean view, and animals kept in their buildings |
 | `mods/AutoMiner` | Autopilot | One tap in the mines: walks to ores, gems and boulders, mines them, eats when low, breaks what blocks the way, can take the ladder |
 | `mods/MachineMap` | Machine Map | See every machine you own, where, and what it is doing; shade them on the map |
-| `mods/GrowNow` | Grow Now | A key grows every crop everywhere to harvest size at once |
+| `mods/GrowNow` | Grow Now | An on-screen button grows every crop everywhere to harvest size at once |
 | `mods/StudyPage` | Study Page | A key opens one full screen page that shows study.md (Class 12 Chemistry notes included); replace the file with your own text |
 | `mods/PocketNotes` | Pocket Notes | One button opens a quiet page to write or paste anything and read it again |
 | `mods/GiftPlanner` | Gift Planner | Plan loved gifts for every villager from your chests and have them given on the next mornings (for Qi's Kindness) |
