@@ -46,6 +46,9 @@ internal class ModConfig
     public bool HuntMonsters { get; set; }
 
     /// <summary>Do not fight mummies and armored bugs: just walk past them.</summary>
+    /// <summary>A little fairy (the game's own companion) flies along while Autopilot runs.</summary>
+    public bool Fairy { get; set; } = true;
+
     public bool AvoidTough { get; set; } = true;
 
     /// <summary>Debug: how many game ticks (60 = one second) to stand still after breaking something, so its drops can be picked up.</summary>

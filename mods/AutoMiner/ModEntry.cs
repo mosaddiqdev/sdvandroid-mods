@@ -121,6 +121,7 @@ public class ModEntry : Mod
                 this.Save();
             }));
             rows.Add(this.Switch("Skip mummies and armored bugs", () => this.config.AvoidTough, v => this.config.AvoidTough = v));
+            rows.Add(this.Switch("Fairy follows you", () => this.config.Fairy, v => this.config.Fairy = v));
             rows.Add(this.Switch("Show button on screen", () => this.config.ShowButton, v => this.config.ShowButton = v));
         }
         return rows;
