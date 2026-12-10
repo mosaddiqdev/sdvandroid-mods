@@ -23,3 +23,8 @@ Level (1 to 4) and hood colour (Pale, Dusk, Ember) come from the trinket's seed,
 Everything is untested on a phone: a green build only means it compiles.
 
 The art is built into the mod (`GhostArt.cs`); the sources are in `art/` (`hooded-lantern-spirit.png`, `hooded-lantern-icons.png`).
+
+## Debug trinket slot
+
+`config.json` has `DebugTrinketSlot` (on by default for now). It gives one trinket slot even without the Combat Mastery reward, by
+setting the same stat the game sets. Set it to `false` to take the slot back (only if this mod gave it). Remove it before real play.

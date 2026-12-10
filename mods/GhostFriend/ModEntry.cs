@@ -15,16 +15,24 @@ public class ModEntry : Mod
     private const string TrinketId = "You.GhostFriend_HoodedSpirit";
     private const string IconAsset = "Mods/You.GhostFriend/Icon";
     private const string GiftKey = "You.GhostFriend/Gift";
+    private const string SlotKey = "You.GhostFriend/SlotFromMod";
+    private const string SlotStat = "trinketSlots";   // the game stores the number of trinket slots here (Combat Mastery sets it to 1)
+
+    private ModConfig config = new();
 
     private Ghost? ghost;
     private bool ghostTried;
 
     public override void Entry(IModHelper helper)
     {
+        this.config = helper.ReadConfig<ModConfig>();
         helper.Events.Content.AssetRequested += this.OnAssetRequested;
+        helper.Events.GameLoop.SaveLoaded += (_, _) => this.CheckSlot();
         helper.Events.GameLoop.DayStarted += this.OnDayStarted;
         helper.Events.GameLoop.UpdateTicked += (_, _) =>
         {
+            if (Game1.ticks % 300 == 0)
+                this.CheckSlot();
             this.ghost ??= this.LoadGhost();
             this.ghost?.Update();
         };
@@ -57,6 +65,7 @@ public class ModEntry : Mod
 
     private void OnDayStarted(object? sender, DayStartedEventArgs e)
     {
+        this.CheckSlot();
         Farmer p = Game1.player;
         if (p.modData.ContainsKey(GiftKey))
             return;
@@ -72,6 +81,37 @@ public class ModEntry : Mod
         catch (Exception ex)
         {
             this.Monitor.Log("Could not give the trinket: " + ex.Message, LogLevel.Warn);
+        }
+    }
+
+    /// <summary>Debug option: one trinket slot without the mastery reward. It sets the same stat the game sets, and takes it away again
+    /// when the option is turned off (only if this mod was the one that gave it).</summary>
+    private void CheckSlot()
+    {
+        if (!Context.IsWorldReady)
+            return;
+        try
+        {
+            Farmer p = Game1.player;
+            uint slots = p.stats.Get(SlotStat);
+            if (this.config.DebugTrinketSlot)
+            {
+                if (slots < 1)
+                {
+                    p.stats.Set(SlotStat, 1u);
+                    p.modData[SlotKey] = "1";
+                }
+            }
+            else if (p.modData.ContainsKey(SlotKey))
+            {
+                if (slots == 1 && p.trinketItems.Count == 0 || slots == 1 && p.trinketItems.Count > 0 && p.trinketItems[0] == null)
+                    p.stats.Set(SlotStat, 0u);
+                p.modData.Remove(SlotKey);
+            }
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("Trinket slot check failed: " + ex.Message, LogLevel.Warn);
         }
     }
 
