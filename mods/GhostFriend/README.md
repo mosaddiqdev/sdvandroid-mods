@@ -1,0 +1,25 @@
+# Hooded Lantern
+
+Adds a trinket, the **Hooded Lantern**: a lantern under a pale hood, home to a small spirit. Put it in a trinket slot (you need the
+slot from Combat Mastery). You get one free the first day after installing.
+
+While it is worn:
+
+- **Spirit** floats above and behind you. It blinks, dashes, looks alert when a monster is near and dozes off when you stand still.
+- **Lantern Glow**: it carries a light that grows with the trinket's level.
+- **Light Step**: +0.5 to +1.25 speed, by level (a coffee gives +1).
+- **Spirit Hand**: every few seconds it goes to fetch something lying nearby outside your pickup reach (a dropped item or a piece of
+  forage) and brings it to you.
+
+Level (1 to 4) and hood colour (Pale, Dusk, Ember) come from the trinket's seed, so they change when it is reforged at the anvil.
+
+| Level | Speed | Fetch range | Fetch every |
+|---|---|---|---|
+| 1 | +0.5 | 5 tiles | 6 s |
+| 2 | +0.75 | 6 tiles | 5 s |
+| 3 | +1.0 | 7 tiles | 4 s |
+| 4 | +1.25 | 8 tiles | 3 s |
+
+Everything is untested on a phone: a green build only means it compiles.
+
+The art is built into the mod (`GhostArt.cs`); the sources are in `art/` (`hooded-lantern-spirit.png`, `hooded-lantern-icons.png`).

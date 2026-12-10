@@ -7,8 +7,9 @@ using StardewValley.GameData;
 
 namespace GhostFriend;
 
-/// <summary>Adds the Hooded Spirit trinket (a data entry plus an effect class, the way the game's own trinkets work). A small ghost
-/// floats beside the farmer while it is worn. One is given for free the first day.</summary>
+/// <summary>Adds the Hooded Lantern trinket (a data entry plus an effect class, the way the game's own trinkets work). A small hooded
+/// spirit lives in it: it floats beside the farmer while the trinket is worn, carries a light, fetches things and speeds the farmer up.
+/// One is given for free the first day.</summary>
 public class ModEntry : Mod
 {
     private const string TrinketId = "You.GhostFriend_HoodedSpirit";
@@ -34,7 +35,7 @@ public class ModEntry : Mod
     {
         if (e.NameWithoutLocale.IsEquivalentTo(IconAsset))
         {
-            e.LoadFrom(() => Pixels.Make(GhostArt.Icon, 16, 16), AssetLoadPriority.Exclusive);
+            e.LoadFrom(() => Pixels.Make(GhostArt.Icons, GhostArt.IconWidth, GhostArt.IconHeight), AssetLoadPriority.Exclusive);
         }
         else if (e.NameWithoutLocale.IsEquivalentTo("Data/Trinkets"))
         {
@@ -42,8 +43,8 @@ public class ModEntry : Mod
             {
                 asset.AsDictionary<string, TrinketData>().Data[TrinketId] = new TrinketData
                 {
-                    DisplayName = "Hooded Spirit",
-                    Description = "A small spirit in a pale hood. It floats beside you and keeps you company.",
+                    DisplayName = "Hooded Lantern",
+                    Description = "A lantern under a pale hood, home to a small spirit. It lights your way, fetches what lies nearby and keeps your feet light. Level {0}: +{1} speed, fetches from {2} tiles away every {3} seconds.",
                     Texture = IconAsset,
                     SheetIndex = 0,
                     TrinketEffectClass = "GhostFriend.GhostEffect, GhostFriend",
@@ -65,7 +66,7 @@ public class ModEntry : Mod
             if (p.addItemToInventoryBool(trinket))
             {
                 p.modData[GiftKey] = "1";
-                Game1.addHUDMessage(new HUDMessage("A Hooded Spirit trinket was added to your backpack.") { noIcon = true });
+                Game1.addHUDMessage(new HUDMessage("A Hooded Lantern trinket was added to your backpack.") { noIcon = true });
             }
         }
         catch (Exception ex)
@@ -81,7 +82,7 @@ public class ModEntry : Mod
         this.ghostTried = true;
         try
         {
-            return new Ghost(Pixels.Make(GhostArt.Sheet, GhostArt.SheetWidth, GhostArt.SheetHeight));
+            return new Ghost(Pixels.Make(GhostArt.Sheet, GhostArt.SheetWidth, GhostArt.SheetHeight), text => this.Monitor.Log(text, LogLevel.Warn));
         }
         catch (Exception ex)
         {

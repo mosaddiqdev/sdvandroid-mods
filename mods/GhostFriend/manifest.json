@@ -1,8 +1,8 @@
 {
-  "Name": "Ghost Friend",
+  "Name": "Hooded Lantern",
   "Author": "You",
-  "Version": "1.0.0",
-  "Description": "Adds the Hooded Spirit trinket. Put it in a trinket slot and a small hooded ghost floats beside you.",
+  "Version": "2.0.0",
+  "Description": "Adds the Hooded Lantern trinket. A small hooded spirit lives in it: it lights your way, fetches things lying nearby and keeps your feet light.",
   "UniqueID": "You.GhostFriend",
   "EntryDll": "GhostFriend.dll",
   "MinimumApiVersion": "4.1.0"
