@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using StardewModdingAPI;
 using StardewModdingAPI.Events;
@@ -19,6 +20,34 @@ internal class ModEntry : Mod
         helper.Events.GameLoop.SaveLoaded += (_, _) => this.Dump();
     }
 
+    /// <summary>The phone keeps this picture in its own format, so saving it directly came out scrambled. Instead it is drawn onto a plain
+    /// canvas first and the canvas is saved, with the colours turned back from the game's "premultiplied" form.</summary>
+    private void Save(Texture2D tex, string file)
+    {
+        GraphicsDevice gd = Game1.graphics.GraphicsDevice;
+        var old = gd.GetRenderTargets();
+        using var canvas = new RenderTarget2D(gd, tex.Width, tex.Height, false, SurfaceFormat.Color, DepthFormat.None);
+        using var sb = new SpriteBatch(gd);
+        gd.SetRenderTarget(canvas);
+        gd.Clear(Color.Transparent);
+        sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
+        sb.Draw(tex, Vector2.Zero, Color.White);
+        sb.End();
+        gd.SetRenderTarget(null);
+        var px = new Color[tex.Width * tex.Height];
+        canvas.GetData(px);
+        for (int i = 0; i < px.Length; i++)
+        {
+            Color c = px[i];
+            if (c.A > 0 && c.A < 255)
+                px[i] = new Color(Math.Min(255, c.R * 255 / c.A), Math.Min(255, c.G * 255 / c.A), Math.Min(255, c.B * 255 / c.A), c.A);
+        }
+        using var plain = new Texture2D(gd, tex.Width, tex.Height, false, SurfaceFormat.Color);
+        plain.SetData(px);
+        using var fs = File.Create(file);
+        plain.SaveAsPng(fs, tex.Width, tex.Height);
+    }
+
     private void Dump()
     {
         string dir = Path.Combine(this.Helper.DirectoryPath, "Dump");
@@ -31,8 +60,7 @@ internal class ModEntry : Mod
             {
                 Texture2D tex = Game1.content.Load<Texture2D>(name);
                 string file = Path.Combine(dir, name.Replace('/', '_') + ".png");
-                using (var fs = File.Create(file))
-                    tex.SaveAsPng(fs, tex.Width, tex.Height);
+                this.Save(tex, file);
                 info.AppendLine($"{name}: {tex.Width} x {tex.Height} pixels -> {file}");
                 done++;
             }

@@ -1,7 +1,7 @@
 {
   "Name": "Horse Dump",
   "Author": "You",
-  "Version": "1.0.0",
+  "Version": "1.0.1",
   "Description": "Saves the game's horse sprite sheet as a PNG file in this mod's Dump folder, so it can be redrawn.",
   "UniqueID": "You.HorseDump",
   "EntryDll": "HorseDump.dll",
