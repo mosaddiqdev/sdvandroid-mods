@@ -28,3 +28,7 @@ The art is built into the mod (`GhostArt.cs`); the sources are in `art/` (`hoode
 
 `config.json` has `DebugTrinketSlot` (on by default for now). It gives one trinket slot even without the Combat Mastery reward, by
 setting the same stat the game sets. Set it to `false` to take the slot back (only if this mod gave it). Remove it before real play.
+
+## Removing the mod
+
+A mod cannot clean up after it is gone. Before you delete it: open `config.json`, set `"RemoveEverythingBeforeUninstall": true`, load your save once (the SMAPI log says "Removed ... Hooded Lantern"), then remove the mod.

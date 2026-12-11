@@ -4,6 +4,7 @@ using StardewModdingAPI;
 using StardewModdingAPI.Events;
 using StardewValley;
 using StardewValley.GameData;
+using StardewValley.Internal;
 
 namespace GhostFriend;
 
@@ -84,6 +85,33 @@ public class ModEntry : Mod
         }
     }
 
+    /// <summary>Takes every Hooded Lantern out of the game: worn, in the bag and in any chest.</summary>
+    private void RemoveAll(Farmer p)
+    {
+        int n = 0;
+        for (int i = p.trinketItems.Count - 1; i >= 0; i--)
+        {
+            var t = p.trinketItems[i];
+            if (t != null && t.ItemId == TrinketId)
+            {
+                t.onUnequip(p);
+                p.trinketItems.RemoveAt(i);
+                n++;
+            }
+        }
+        Utility.ForEachItemContext((in ForEachItemContext c) =>
+        {
+            if (c.Item is Item it && it.ItemId == TrinketId)
+            {
+                c.RemoveItem();
+                n++;
+            }
+            return true;
+        });
+        if (n > 0)
+            this.Monitor.Log($"Removed {n} Hooded Lantern trinket(s). You can remove the mod now.", LogLevel.Info);
+    }
+
     /// <summary>Debug option: one trinket slot without the mastery reward. It sets the same stat the game sets, and takes it away again
     /// when the option is turned off (only if this mod was the one that gave it).</summary>
     private void CheckSlot()
@@ -94,7 +122,18 @@ public class ModEntry : Mod
         {
             Farmer p = Game1.player;
             uint slots = p.stats.Get(SlotStat);
-            if (this.config.DebugTrinketSlot)
+            if (this.config.RemoveEverythingBeforeUninstall)
+            {
+                this.RemoveAll(p);
+                if (p.modData.ContainsKey(SlotKey))
+                {
+                    if (slots == 1)
+                        p.stats.Set(SlotStat, 0u);
+                    p.modData.Remove(SlotKey);
+                }
+                p.modData.Remove(GiftKey);
+            }
+            else if (this.config.DebugTrinketSlot)
             {
                 if (slots < 1)
                 {
