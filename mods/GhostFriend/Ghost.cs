@@ -21,7 +21,7 @@ internal class Ghost
     public static int Level = 1;
     public static int Hue;
 
-    private enum Mode { Follow, Fetch, Carry }
+    private enum Mode { Follow, Vanish, Appear }
 
     private static readonly Color[] Tints = { Color.White, new Color(212, 228, 255), new Color(255, 218, 204) };
 
@@ -36,7 +36,10 @@ internal class Ghost
     private Mode mode = Mode.Follow;
     private int cooldown = 180;
     private int modeTicks;
-    private Debris? carried;
+    private Debris? carried;          // dropped item the spirit is going for (or holding)
+    private bool toSpot, atSpot, holding;
+    private float fade = 1f;            // 0 = vanished (the spirit fades out and in when it goes to fetch)
+    private string heldId = "";
     private Vector2 fetchAt;
     private SObjectRef? fetchObject;
     private readonly HashSet<object> skip = new();
@@ -77,13 +80,14 @@ internal class Ghost
 
         this.age++;
         GameLocation loc = Game1.currentLocation;
-        Vector2 home = new Vector2(p.Position.X + 32, p.Position.Y - 112)
-            + new Vector2((float)Math.Cos(this.age * 0.021) * 34, (float)Math.Sin(this.age * 0.033) * 8);
+        Vector2 home = new Vector2(p.Position.X + 32 + 52, p.Position.Y - 104)
+            + new Vector2(0, (float)Math.Sin(this.age * 0.033) * 6);
 
         if (this.where != loc || Vector2.DistanceSquared(this.pos, home) > 900f * 900f || (this.alpha <= 0f && wanted))
         {
             this.where = loc;
             this.pos = home + new Vector2(0, -30);
+            this.fade = 1f;
             this.vel = Vector2.Zero;
             this.Reset();
         }
@@ -109,17 +113,15 @@ internal class Ghost
                     if (wanted && !this.broken && --this.cooldown <= 0)
                         this.TryStartFetch(loc, p);
                     break;
-                case Mode.Fetch:
-                    target = this.fetchAt;
-                    pull = 0.07f;
-                    damp = 0.80f;
-                    this.UpdateFetch(loc, p);
+                case Mode.Vanish:
+                    pull = 0f;
+                    damp = 0.85f;
+                    this.UpdateVanish(loc, p, home);
                     break;
-                case Mode.Carry:
-                    target = home;
-                    pull = 0.05f;
-                    damp = 0.82f;
-                    this.UpdateCarry(loc, p);
+                case Mode.Appear:
+                    if (this.atSpot) { target = this.pos; pull = 0f; damp = 0.85f; }
+                    else { target = home; pull = 0.05f; damp = 0.82f; }
+                    this.UpdateAppear(loc, p);
                     break;
             }
         }
@@ -134,9 +136,11 @@ internal class Ghost
         this.vel *= damp;
         this.pos += this.vel;
         this.alpha = MathHelper.Clamp(this.alpha + (wanted ? 0.04f : -0.04f), 0f, 1f);
+        if (this.mode == Mode.Follow)
+            this.fade = Math.Min(1f, this.fade + 0.1f);
 
         this.UpdateSparks();
-        if (wanted && this.alpha > 0.05f)
+        if (wanted && this.alpha * this.fade > 0.05f)
             this.UpdateLight(loc);
         else
             this.RemoveLight();
@@ -145,8 +149,10 @@ internal class Ghost
     private void Reset()
     {
         this.mode = Mode.Follow;
+        this.ReleaseHeld(null);
         this.carried = null;
         this.fetchObject = null;
+        this.fade = 1f;
         this.cooldown = 120;
         this.skip.Clear();
     }
@@ -196,7 +202,8 @@ internal class Ghost
             this.carried = bestDebris;
             this.fetchObject = null;
             this.fetchAt = bestDebris.Chunks[0].position.Value + new Vector2(32, 16);
-            this.StartMode(Mode.Fetch);
+            this.toSpot = true;
+            this.StartMode(Mode.Vanish);
             return;
         }
 
@@ -220,7 +227,8 @@ internal class Ghost
             this.carried = null;
             this.fetchObject = bestObj;
             this.fetchAt = bestObj.Tile * 64f + new Vector2(32, 0);
-            this.StartMode(Mode.Fetch);
+            this.toSpot = true;
+            this.StartMode(Mode.Vanish);
         }
     }
 
@@ -230,75 +238,158 @@ internal class Ghost
         this.modeTicks = 0;
     }
 
-    private void UpdateFetch(GameLocation loc, Farmer p)
+    /// <summary>Fades out where it is. Then it shows up at the item (toSpot) or beside the farmer.</summary>
+    private void UpdateVanish(GameLocation loc, Farmer p, Vector2 home)
     {
         this.modeTicks++;
-        bool ok = Free(p) || this.modeTicks < 5;
-        // the target is gone (somebody picked it up) or it took too long: give up for now
-        if (this.carried != null && (!loc.debris.Contains(this.carried) || this.carried.Chunks.Count == 0))
-            ok = false;
-        if (this.fetchObject != null && !(loc.Objects.TryGetValue(this.fetchObject.Tile, out var cur) && ReferenceEquals(cur, this.fetchObject.Item)))
-            ok = false;
-        if (!ok || this.modeTicks > 150)
+        if (this.modeTicks == 1)
+            this.Burst(this.pos, 8);
+        if (this.toSpot && !Free(p))
         {
             this.GiveUp();
             return;
         }
-        if (Vector2.Distance(this.pos, this.fetchAt) > 30f)
+        this.fade = Math.Max(0f, this.fade - 1f / 14f);
+        if (this.fade > 0f)
             return;
-
-        // arrived
+        this.pos = this.toSpot ? this.fetchAt + new Vector2(0, -24) : home + new Vector2(0, -10);
+        this.vel = Vector2.Zero;
+        this.atSpot = this.toSpot;
         this.Burst(this.pos, 8);
-        if (this.carried != null)
-        {
-            this.StartMode(Mode.Carry);
+        this.StartMode(Mode.Appear);
+    }
+
+    private void UpdateAppear(GameLocation loc, Farmer p)
+    {
+        this.fade = Math.Min(1f, this.fade + 1f / 14f);
+        if (this.fade < 1f)
             return;
-        }
-        if (this.fetchObject != null)
+        this.modeTicks++;
+        if (this.atSpot)
         {
-            StardewValley.Object o = this.fetchObject.Item;
-            bool took = o.checkForAction(p, false);
-            if (!took && loc.Objects.ContainsKey(this.fetchObject.Tile))
-                this.skip.Add(o);   // would not come (full backpack...): leave it
-            this.fetchObject = null;
-            this.Delivered();
+            if (this.modeTicks == 10)
+                this.PickUp(loc, p);
+            else if (this.modeTicks >= 30 || (this.modeTicks > 10 && !this.holding))
+            {
+                this.toSpot = false;
+                this.StartMode(Mode.Vanish);
+            }
+            else if (this.modeTicks < 10 && !this.StillThere(loc))
+            {
+                this.toSpot = false;
+                this.StartMode(Mode.Vanish);
+            }
+        }
+        else if (this.modeTicks >= 20)
+        {
+            this.Deliver(loc, p);
         }
     }
 
-    private void UpdateCarry(GameLocation loc, Farmer p)
+    private bool StillThere(GameLocation loc)
     {
-        this.modeTicks++;
-        Debris? d = this.carried;
-        if (d == null || !loc.debris.Contains(d) || d.Chunks.Count == 0 || this.modeTicks > 240)
-        {
-            this.GiveUp();
+        if (this.carried != null)
+            return loc.debris.Contains(this.carried) && this.carried.Chunks.Count > 0;
+        if (this.fetchObject != null)
+            return loc.Objects.TryGetValue(this.fetchObject.Tile, out var cur) && ReferenceEquals(cur, this.fetchObject.Item);
+        return false;
+    }
+
+    /// <summary>The spirit takes the thing: it leaves the ground and the spirit holds it up.</summary>
+    private void PickUp(GameLocation loc, Farmer p)
+    {
+        if (!this.StillThere(loc))
             return;
-        }
-        // the item rides along with the spirit
-        foreach (Chunk c in d.Chunks)
+        if (this.carried != null)
         {
-            c.position.Value = this.pos + new Vector2(-32, -8);
-            c.xVelocity.Value = 0f;
-            c.yVelocity.Value = 0f;
+            loc.debris.Remove(this.carried);
+            this.heldId = this.carried.item?.QualifiedItemId ?? ItemRegistry.QualifyItemId(this.carried.itemId.Value) ?? "";
         }
-        Vector2 me = p.Position + new Vector2(32, 0);
-        if (Vector2.Distance(this.pos, me) < 90f)
+        else if (this.fetchObject != null)
         {
-            // let go close to the farmer: the game's own magnet takes it from here
-            foreach (Chunk c in d.Chunks)
-                c.position.Value = p.Position + new Vector2(0, -8);
-            this.carried = null;
+            loc.Objects.Remove(this.fetchObject.Tile);
+            this.heldId = this.fetchObject.Item.QualifiedItemId;
+        }
+        this.holding = true;
+        this.Burst(this.pos, 6);
+    }
+
+    /// <summary>Back beside the farmer: hand the thing over.</summary>
+    private void Deliver(GameLocation loc, Farmer p)
+    {
+        if (this.holding)
+        {
+            if (this.carried != null)
+            {
+                // drop it at the farmer: the game's own magnet takes it from here
+                foreach (Chunk c in this.carried.Chunks)
+                {
+                    c.position.Value = p.Position + new Vector2(0, -8);
+                    c.xVelocity.Value = 0f;
+                    c.yVelocity.Value = 0f;
+                }
+                loc.debris.Add(this.carried);
+            }
+            else if (this.fetchObject != null)
+            {
+                StardewValley.Object o = this.fetchObject.Item;
+                int skill = p.ForagingLevel;
+                Item item = o.getOne();
+                item.Stack = o.Stack;
+                if (item is StardewValley.Object so)
+                    so.Quality = p.professions.Contains(16) ? 4 : (this.rng.NextDouble() < skill / 30.0 ? 2 : (this.rng.NextDouble() < skill / 15.0 ? 1 : 0));
+                if (p.addItemToInventoryBool(item))
+                {
+                    Game1.playSound("coin");
+                    loc.OnHarvestedForage(p, o);
+                    Game1.stats.ItemsForaged++;
+                }
+                else if (!loc.Objects.ContainsKey(this.fetchObject.Tile))
+                {
+                    loc.Objects[this.fetchObject.Tile] = o;   // no room: put it back where it was
+                    this.skip.Add(o);
+                }
+            }
             this.Burst(this.pos, 8);
-            this.Delivered();
+            this.happyUntil = this.age + 45;
         }
+        this.carried = null;
+        this.fetchObject = null;
+        this.holding = false;
+        this.Delivered();
+    }
+
+    /// <summary>Puts anything the spirit is holding back (a stop in the middle of a fetch).</summary>
+    private void ReleaseHeld(GameLocation? loc)
+    {
+        if (!this.holding)
+            return;
+        this.holding = false;
+        loc ??= this.where;
+        if (loc == null)
+            return;
+        if (this.carried != null)
+            loc.debris.Add(this.carried);
+        else if (this.fetchObject != null && !loc.Objects.ContainsKey(this.fetchObject.Tile))
+            loc.Objects[this.fetchObject.Tile] = this.fetchObject.Item;
     }
 
     private void GiveUp()
     {
-        if (this.carried != null)
-            this.skip.Add(this.carried);
-        this.carried = null;
-        this.fetchObject = null;
+        if (this.mode == Mode.Appear && this.atSpot)
+        {
+            // already out there: go back to the farmer the same way, empty-handed or not
+            this.toSpot = false;
+            this.StartMode(Mode.Vanish);
+            return;
+        }
+        if (!this.holding)
+        {
+            if (this.carried != null)
+                this.skip.Add(this.carried);
+            this.carried = null;
+            this.fetchObject = null;
+        }
         this.StartMode(Mode.Follow);
         this.cooldown = 60;
     }
@@ -307,7 +398,6 @@ internal class Ghost
     {
         this.StartMode(Mode.Follow);
         this.cooldown = LanternStats.Seconds(Level) * 60;
-        this.happyUntil = this.age + 45;
     }
 
     /// <summary>Is a real song playing? The game's current track (Game1.currentSong) is a cue with a name. Silence, weather and ocean
@@ -382,7 +472,7 @@ internal class Ghost
         Color tint = Tints[Math.Clamp(Hue, 0, Tints.Length - 1)];
 
         float speed = this.vel.Length();
-        bool moving = this.mode != Mode.Follow || speed > 2.4f;
+        bool moving = speed > 2.4f;
         int row, frames, per;
         if (moving)
         {
@@ -417,7 +507,7 @@ internal class Ghost
         float tilt = MathHelper.Clamp(this.vel.X * 0.03f, -0.15f, 0.15f);
         if (this.vel.X > 0.5f) this.faceRight = true;
         else if (this.vel.X < -0.5f) this.faceRight = false;
-        else if (this.mode == Mode.Follow)
+        else if (this.mode == Mode.Follow || this.mode == Mode.Appear)
         {
             if (p.FacingDirection == 1) this.faceRight = true;
             else if (p.FacingDirection == 3) this.faceRight = false;
@@ -439,12 +529,19 @@ internal class Ghost
         float height = Math.Max(0f, ground - at.Y);
         float shadowScale = MathHelper.Clamp(3.0f - height / 90f, 1.0f, 3.0f);
         Vector2 sh = Game1.GlobalToLocal(Game1.viewport, new Vector2(at.X, ground));
-        b.Draw(Game1.shadowTexture, sh, null, Color.White * (0.5f * this.alpha), 0f,
+        b.Draw(Game1.shadowTexture, sh, null, Color.White * (0.5f * this.alpha * this.fade), 0f,
             new Vector2(Game1.shadowTexture.Bounds.Center.X, Game1.shadowTexture.Bounds.Center.Y), shadowScale, SpriteEffects.None, depth - 0.0004f);
 
         Vector2 local = Game1.GlobalToLocal(Game1.viewport, at);
         b.Draw(this.sheet, local, new Rectangle(frame * GhostArt.Frame, row * GhostArt.Frame, GhostArt.Frame, GhostArt.Frame),
-            tint * this.alpha, tilt, new Vector2(GhostArt.Frame / 2f, GhostArt.Frame / 2f), Scale,
+            tint * (this.alpha * this.fade), tilt, new Vector2(GhostArt.Frame / 2f, GhostArt.Frame / 2f), Scale,
             this.faceRight ? SpriteEffects.None : SpriteEffects.FlipHorizontally, depth);
+
+        if (this.holding && this.heldId.Length > 0 && this.fade > 0.5f)
+        {
+            var data = ItemRegistry.GetDataOrErrorItem(this.heldId);
+            b.Draw(data.GetTexture(), Game1.GlobalToLocal(Game1.viewport, at + new Vector2(0, 26 + bob * 0.5f)), data.GetSourceRect(),
+                Color.White * (this.alpha * this.fade), 0f, new Vector2(8, 8), 3f, SpriteEffects.None, depth + 0.0002f);
+        }
     }
 }

@@ -1,7 +1,7 @@
 {
   "Name": "Hooded Lantern",
   "Author": "You",
-  "Version": "2.1.0",
+  "Version": "2.2.0",
   "Description": "Adds the Hooded Lantern trinket. A small hooded spirit lives in it: it lights your way, fetches things lying nearby and keeps your feet light.",
   "UniqueID": "You.GhostFriend",
   "EntryDll": "GhostFriend.dll",
