@@ -1,0 +1,12 @@
+{
+  "Name": "Trapdoors",
+  "Author": "You",
+  "Version": "0.1.0",
+  "Description": "Glowing trapdoors you step on to travel between places. This first version has the editor: put a trapdoor where you stand, copy the coordinates, and a travel menu which fits a phone.",
+  "UniqueID": "You.Trapdoors",
+  "EntryDll": "Trapdoors.dll",
+  "MinimumApiVersion": "4.1.0",
+  "Dependencies": [
+    { "UniqueID": "spacechase0.GenericModConfigMenu", "IsRequired": false }
+  ]
+}

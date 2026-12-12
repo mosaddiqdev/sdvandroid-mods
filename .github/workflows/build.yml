@@ -192,3 +192,9 @@ jobs:
           path: dist/GhostFriend.zip
           archive: false
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/Trapdoors.zip
+          archive: false
+          if-no-files-found: error
