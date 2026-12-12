@@ -15,4 +15,10 @@ public class ModConfig
 
     /// <summary>How much game time one rest takes, in minutes (a multiple of 10).</summary>
     public int RestMinutes { get; set; } = 30;
+
+    /// <summary>Saves the game's campfire picture in your Download folder each time a save is loaded, so it can be edited. Turn off when you have it.</summary>
+    public bool DumpCampfireArt { get; set; } = true;
+
+    /// <summary>The log seats and glow on a campfire that has rests left.</summary>
+    public bool ShowExtraLook { get; set; } = true;
 }

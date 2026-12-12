@@ -1,7 +1,7 @@
 {
   "Name": "Cozy Campfire",
   "Author": "You",
-  "Version": "1.0.0",
+  "Version": "1.1.0",
   "Description": "Tap a campfire to rest by it: some energy and health back, twice a day. A campfire with rests left has log seats and a warm glow; when they are used up it looks like the game's own again.",
   "UniqueID": "You.CozyCampfire",
   "EntryDll": "CozyCampfire.dll",

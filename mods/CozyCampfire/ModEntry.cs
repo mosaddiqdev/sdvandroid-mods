@@ -30,8 +30,29 @@ public class ModEntry : Mod
         this.config.RestsPerDay = Math.Clamp(this.config.RestsPerDay, 1, 10);
         this.config.RestMinutes = Math.Clamp(this.config.RestMinutes / 10 * 10, 0, 120);
         helper.Events.GameLoop.UpdateTicked += this.OnUpdateTicked;
+        helper.Events.GameLoop.SaveLoaded += this.OnSaveLoaded;
         helper.Events.GameLoop.ReturnedToTitle += (_, _) => this.ClearProps();
         helper.Events.Input.ButtonPressed += this.OnButtonPressed;
+    }
+
+    /// <summary>Saves the game's campfire picture into the Download folder (and the mod's Dump folder) when a save is loaded.</summary>
+    private void OnSaveLoaded(object? sender, SaveLoadedEventArgs e)
+    {
+        if (!this.config.DumpCampfireArt)
+            return;
+        try
+        {
+            var (folders, info) = ArtDump.Run(this.Helper.DirectoryPath);
+            this.Monitor.Log("Campfire art:\n" + info, LogLevel.Info);
+            Game1.addHUDMessage(new HUDMessage(folders.Count > 0
+                ? "Campfire pictures saved in: " + string.Join(" and ", folders)
+                : "Campfire pictures could not be saved. See the log.", folders.Count > 0 ? 2 : 3));
+        }
+        catch (Exception ex)
+        {
+            this.Monitor.Log("Could not dump the campfire art: " + ex, LogLevel.Error);
+            Game1.addHUDMessage(new HUDMessage("Campfire pictures could not be saved: " + ex.Message, 3));
+        }
     }
 
     /*********
@@ -96,7 +117,7 @@ public class ModEntry : Mod
             return;
 
         GameLocation here = Game1.currentLocation;
-        int left = Math.Min(2, this.RestsLeft);   // two seats at most
+        int left = this.config.ShowExtraLook ? Math.Min(2, this.RestsLeft) : 0;   // two seats at most
         var wanted = new HashSet<Point>();
         foreach (var pair in here.objects.Pairs)
         {

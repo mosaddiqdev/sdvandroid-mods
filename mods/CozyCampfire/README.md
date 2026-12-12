@@ -16,3 +16,6 @@ Tap a campfire (stand within 2 tiles) and the game's own question box asks if yo
 Numbers can be changed in `config.json` after the first run: `RestsPerDay`, `EnergyPercent`, `HealthPercent`, `ColdEnergyPercent`, `ColdHealthPercent`, `RestMinutes`.
 
 Not tested on a phone. The seats and glow were drawn without seeing the game's campfire picture, so tell me if the style is off.
+
+## Getting the game's campfire picture (1.1.0)
+Each time a save loads, the mod saves the game's campfire pictures into `Download/CozyCampfire/` (and also into the mod's `Dump` folder): the 16x32 frame, an 8x enlarged copy, the frames next to it, the whole Craftables sheet, and `info.txt`. Set `DumpCampfireArt` to false in `config.json` when you have them. `ShowExtraLook` false hides the log seats and glow.
